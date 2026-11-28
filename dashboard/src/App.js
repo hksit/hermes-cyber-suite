@@ -3,6 +3,7 @@ import { downloadReport } from './ReportGenerator';
 import ThreatFeed from './ThreatFeed';
 import AIAssistant from './AIAssistant';
 import AIProviderSettings from './AIProvider';
+import TelegramConnect, { sendTelegram, loadTelegramConfig, TG } from './TelegramConnect';
 
 const TOOLS = [
   { id: 'hermes',     name: 'Hermes Agent',    icon: '🧠', cat: 'CORE',    color: '#00ff88', desc: 'Self-improving AI agent by Nous Research' },
@@ -46,6 +47,8 @@ export default function App() {
   const [toast, setToast] = useState(null); // { msg, color }
   const [showAI, setShowAI] = useState(false);
   const [showAISettings, setShowAISettings] = useState(false);
+  const [showTelegram, setShowTelegram] = useState(false);
+  const tgCfg = loadTelegramConfig();
   const logRef = useRef(null);
   const pktRef = useRef(null);
   const wsRef = useRef(null);
@@ -158,6 +161,7 @@ export default function App() {
     localStorage.setItem('hermes_last_update', now);
     addLog('[UPDATE] System updated — CVEs, CISA KEV, MITRE ATT&CK, tool versions');
     showToast('✅ System updated — threat feeds refreshed!', '#00ff88');
+    sendTelegram(TG.updateDone('12+', '1000+'));
   };
 
   const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -172,7 +176,9 @@ export default function App() {
         p=100;
         clearInterval(iv);
         setTools(ts=>ts.map(t=>t.id===id?{...t,status:STATUS.INSTALLED,progress:100}:t));
-        addLog(`[OK] ${TOOLS.find(t=>t.id===id).name} installed ✓`);
+        const tName = TOOLS.find(t=>t.id===id).name;
+        addLog(`[OK] ${tName} installed ✓`);
+        sendTelegram(TG.toolInstalled(tName));
       } else {
         setTools(ts=>ts.map(t=>t.id===id?{...t,progress:Math.round(p)}:t));
       }
@@ -277,6 +283,15 @@ export default function App() {
           </button>
           <button onClick={()=>setShowAISettings(true)} style={{background:'#0a0f1e',border:`1px solid #445566`,color:'#445566',padding:'6px 10px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}} title="AI Provider Settings">
             ⚙ AI
+          </button>
+          <button onClick={()=>setShowTelegram(true)} style={{
+            background: tgCfg?.enabled ? '#001a2a' : '#0a0f1e',
+            border:`1px solid ${tgCfg?.enabled ? '#2aabee' : '#445566'}`,
+            color: tgCfg?.enabled ? '#2aabee' : '#445566',
+            padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1,
+            display:'flex',alignItems:'center',gap:5,
+          }} title="Connect Telegram">
+            ✈️ {tgCfg?.enabled ? 'TELEGRAM ●' : 'TELEGRAM'}
           </button>
           {/* ONE-CLICK UPDATE BUTTON */}
           <button
@@ -491,6 +506,9 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* ── TELEGRAM CONNECT MODAL ───────────────────────── */}
+      {showTelegram && <TelegramConnect onClose={()=>setShowTelegram(false)} />}
 
       {/* ── AI PROVIDER SETTINGS MODAL ───────────────────── */}
       {showAISettings && <AIProviderSettings onClose={()=>setShowAISettings(false)} />}

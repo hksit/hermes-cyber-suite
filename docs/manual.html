@@ -195,8 +195,9 @@
   <a href="#skills"><span class="num">09</span> Hermes Skills</a>
   <a href="#files"><span class="num">10</span> File Structure</a>
   <a href="#aiprovider"><span class="num">11</span> AI Provider <span style="background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;border-radius:4px;padding:1px 5px;font-size:9px;margin-left:4px">NEW</span></a>
-  <a href="#autoupdate"><span class="num">12</span> Auto-Update <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:4px;padding:1px 5px;font-size:9px;margin-left:4px">REQUIRED</span></a>
-  <a href="#legal"><span class="num">13</span> Legal &amp; Ethics</a>
+  <a href="#telegram"><span class="num">12</span> Telegram Connect <span style="background:#2aabee22;color:#2aabee;border:1px solid #2aabee44;border-radius:4px;padding:1px 5px;font-size:9px;margin-left:4px">NEW</span></a>
+  <a href="#autoupdate"><span class="num">13</span> Auto-Update <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:4px;padding:1px 5px;font-size:9px;margin-left:4px">REQUIRED</span></a>
+  <a href="#legal"><span class="num">14</span> Legal &amp; Ethics</a>
 </nav>
 
 <main>
@@ -834,9 +835,46 @@ sudo tshark -i eth0 -T fields -e frame.time -e ip.src -e ip.dst -e _ws.col.Proto
   </div>
 </section>
 
-<!-- ===== 12 AUTO-UPDATE ===== -->
+<!-- ===== 12 TELEGRAM CONNECT ===== -->
+<section id="telegram">
+  <h2>12 — Telegram Connect <span style="background:#2aabee22;color:#2aabee;border:1px solid #2aabee44;border-radius:6px;padding:2px 10px;font-size:12px;vertical-align:middle;margin-left:8px">NEW</span></h2>
+
+  <p>Connect your personal Telegram account to Hermes. Each student creates their own private bot — alerts, CVE warnings, lab completions, and AI answers are sent directly to your phone, wherever you are.</p>
+
+  <div style="background:#2aabee08;border:1px solid #2aabee30;border-radius:8px;padding:16px;margin:16px 0;display:flex;align-items:flex-start;gap:12px">
+    <span style="font-size:28px">✈️</span>
+    <div>
+      <div style="font-size:14px;color:#2aabee;font-weight:700;margin-bottom:4px">Personal, private, free</div>
+      <div style="font-size:13px;line-height:1.8">Each student has their own bot. Your token is stored only in your browser — never shared with anyone else. Telegram is free and works on any phone.</div>
+    </div>
+  </div>
+
+  <h3>Setup — 3 Steps</h3>
+  <ol style="margin:12px 0 0 20px;line-height:2.6;font-size:14px">
+    <li>Open Telegram → search <code>@BotFather</code> → send <code>/newbot</code> → give it a name → copy your <strong>Bot Token</strong></li>
+    <li>Open your new bot → send <code>/start</code> → visit <code>https://api.telegram.org/bot&lt;YOUR_TOKEN&gt;/getUpdates</code> → find <code>"chat":{"{"}"id": 123456789{"}"}</code> — that is your <strong>Chat ID</strong></li>
+    <li>In the Hermes dashboard click <strong>✈️ TELEGRAM</strong> in the header → paste both values → click <strong>TEST &amp; CONNECT</strong></li>
+  </ol>
+
+  <h3>What You Receive</h3>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin:12px 0">
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:13px">🚨 <strong>Critical CVE alerts</strong><br/><span style="color:var(--muted);font-size:12px">New critical vulnerabilities as they appear</span></div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:13px">✅ <strong>Lab completions</strong><br/><span style="color:var(--muted);font-size:12px">Confirmation when you finish a lab</span></div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:13px">📋 <strong>Report ready</strong><br/><span style="color:var(--muted);font-size:12px">Alert when your pentest report is generated</span></div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:13px">🔧 <strong>Tool installs</strong><br/><span style="color:var(--muted);font-size:12px">Notification when each tool is ready</span></div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:13px">🔄 <strong>System updates</strong><br/><span style="color:var(--muted);font-size:12px">CVE feed and MITRE update confirmations</span></div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:12px;font-size:13px">🧠 <strong>AI answers</strong><br/><span style="color:var(--muted);font-size:12px">AI Assistant responses to your questions</span></div>
+  </div>
+
+  <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:16px;margin-top:16px">
+    <div style="font-size:13px;color:var(--muted);font-weight:700;margin-bottom:8px">🔒 Privacy</div>
+    <p style="font-size:13px;line-height:1.8">Your Telegram Bot Token and Chat ID are stored only in your browser's <code>localStorage</code>. They are never committed to GitHub, never sent to any server, and never shared with other students or instructors. Only you receive your notifications.</p>
+  </div>
+</section>
+
+<!-- ===== 13 AUTO-UPDATE ===== -->
 <section id="autoupdate">
-  <h2>12 — Auto-Update System <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:6px;padding:2px 10px;font-size:12px;vertical-align:middle;margin-left:8px">MANDATORY</span></h2>
+  <h2>13 — Auto-Update System <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:6px;padding:2px 10px;font-size:12px;vertical-align:middle;margin-left:8px">MANDATORY</span></h2>
 
   <div class="alert" style="border-color:#ff1744;background:rgba(255,23,68,.06)">
     <strong style="color:#ff1744">⚠️ Why updates are mandatory</strong>
@@ -932,7 +970,7 @@ tail -50 auto-update/update.log</code>
 
 <!-- ===== 12 LEGAL ===== -->
 <section id="legal">
-  <h2>13 — Legal &amp; Ethics</h2>
+  <h2>14 — Legal &amp; Ethics</h2>
   <div class="legal-box">
     <h3 style="color:var(--red);margin-bottom:12px">⚖️ Authorised Use Only</h3>
     <p><strong>Always test only on systems you own or have written authorisation to test. Unauthorised pentesting is illegal in most jurisdictions.</strong></p>
