@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { downloadReport } from './ReportGenerator';
+import ThreatFeed from './ThreatFeed';
 
 const TOOLS = [
   { id: 'hermes',     name: 'Hermes Agent',    icon: '🧠', cat: 'CORE',    color: '#00ff88', desc: 'Self-improving AI agent by Nous Research' },
@@ -237,6 +238,9 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {/* THREAT INTELLIGENCE FEED */}
+      <ThreatFeed />
 
       {/* REPORT PANEL */}
       {showReport && (
