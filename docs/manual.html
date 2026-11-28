@@ -198,6 +198,7 @@
   <a href="#telegram"><span class="num">12</span> Telegram Connect <span style="background:#2aabee22;color:#2aabee;border:1px solid #2aabee44;border-radius:4px;padding:1px 5px;font-size:9px;margin-left:4px">NEW</span></a>
   <a href="#autoupdate"><span class="num">13</span> Auto-Update <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:4px;padding:1px 5px;font-size:9px;margin-left:4px">REQUIRED</span></a>
   <a href="#legal"><span class="num">14</span> Legal &amp; Ethics</a>
+  <a href="#help-feedback"><span class="num">15</span> Help &amp; Feedback <span style="background:#ffd74033;color:#ffd740;font-size:9px;padding:1px 5px;border-radius:3px;margin-left:4px;">NEW</span></a>
 </nav>
 
 <main>
@@ -987,6 +988,98 @@ tail -50 auto-update/update.log</code>
     <strong>📄 Licence</strong>
     <p>Hermes Agent is MIT Licensed by Nous Research. This suite is MIT Licensed. See <a href="https://github.com/hksit/hermes-cyber-suite/blob/main/README.md" style="color:var(--accent)">README.md</a> for full terms.</p>
   </div>
+</section>
+
+<!-- ══════════════════════════════════════════════════════════
+     §15  HELP & FEEDBACK
+     ════════════════════════════════════════════════════════ -->
+<section id="help-feedback">
+  <h2>15 — Help &amp; Feedback</h2>
+  <p>
+    Hermes includes a built-in feedback system so students and instructors can report bugs,
+    request features, and suggest improvements — directly from inside the dashboard. Each
+    submission creates a <strong>GitHub Issue</strong> on the
+    <a href="https://github.com/hksit/hermes-cyber-suite/issues" target="_blank">hksit/hermes-cyber-suite</a>
+    repository, where the development team can respond, label, and track progress.
+  </p>
+
+  <h3>Opening the Feedback Panel</h3>
+  <p>Click the <strong>💬 HELP</strong> button in the dashboard header (top-right area, next to TELEGRAM).</p>
+
+  <h3>Feedback Categories</h3>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:16px 0;">
+    <div class="card" style="border-left:3px solid #ff5252;">
+      <div style="font-size:1.3em;margin-bottom:6px;">🐛 Bug Report</div>
+      <p>Something is broken or not working correctly — crash, error, unexpected behaviour.</p>
+    </div>
+    <div class="card" style="border-left:3px solid #00cfff;">
+      <div style="font-size:1.3em;margin-bottom:6px;">✨ Feature Request</div>
+      <p>Suggest a new feature, integration, or workflow improvement.</p>
+    </div>
+    <div class="card" style="border-left:3px solid #ffaa00;">
+      <div style="font-size:1.3em;margin-bottom:6px;">🎓 Lab Issue</div>
+      <p>Problem with a TAFE lab exercise, instructions, or expected output.</p>
+    </div>
+    <div class="card" style="border-left:3px solid #00ff88;">
+      <div style="font-size:1.3em;margin-bottom:6px;">🧠 AI Feedback</div>
+      <p>The AI Assistant gave wrong, misleading, or unhelpful answers.</p>
+    </div>
+    <div class="card" style="border-left:3px solid #bb88ff;">
+      <div style="font-size:1.3em;margin-bottom:6px;">🔧 Tool Problem</div>
+      <p>Issue with a specific security tool (Nmap, Metasploit, Burp Suite, etc.).</p>
+    </div>
+    <div class="card" style="border-left:3px solid #ffd740;">
+      <div style="font-size:1.3em;margin-bottom:6px;">💡 Improvement Idea</div>
+      <p>General idea to make Hermes better — UI, documentation, performance.</p>
+    </div>
+  </div>
+
+  <h3>Submitting a Report</h3>
+  <ol>
+    <li>Click <strong>💬 HELP</strong> in the header.</li>
+    <li>Choose the category that best matches your feedback.</li>
+    <li>Fill in the <strong>Title</strong> (short summary) and <strong>Description</strong> (detailed explanation).</li>
+    <li>For bug reports, optionally add steps to reproduce, expected behaviour, and actual behaviour.</li>
+    <li>Attach up to <strong>3 screenshots</strong> by dragging and dropping images into the upload zone, or clicking to browse.</li>
+    <li>Optionally add your name or student ID (or leave blank to submit anonymously).</li>
+    <li>Click <strong>SUBMIT … TO GITHUB</strong>.</li>
+  </ol>
+
+  <h3>GitHub Token (Optional)</h3>
+  <p>
+    Without a GitHub token, the app will give you a link to open GitHub and paste your feedback manually.
+    With a token (free, takes 30 seconds to create), submissions go directly:
+  </p>
+  <ol>
+    <li>Visit <a href="https://github.com/settings/tokens/new?scopes=public_repo&description=Hermes+Feedback" target="_blank">github.com/settings/tokens/new</a>.</li>
+    <li>Set a name (e.g. <em>Hermes Feedback</em>), set expiry to 90 days, tick <strong>public_repo</strong> only.</li>
+    <li>Click <strong>Generate token</strong> and copy the token (starts with <code>ghp_</code>).</li>
+    <li>Paste it into the GitHub Token field in the feedback panel.</li>
+  </ol>
+  <div class="note">
+    ℹ️ The token is only used for this submission — it is never stored in the app or sent anywhere except GitHub's API.
+  </div>
+
+  <h3>Screenshots</h3>
+  <ul>
+    <li>Drag and drop PNG, JPG, or GIF files into the upload zone, or click to browse.</li>
+    <li>Up to 3 images per submission.</li>
+    <li>Images are embedded directly in the GitHub issue body — no external hosting required.</li>
+  </ul>
+
+  <h3>Tracking Your Submission</h3>
+  <p>
+    After a successful submission, a link to the GitHub Issue is shown. You can bookmark it to track updates.
+    All issues are public at:
+    <a href="https://github.com/hksit/hermes-cyber-suite/issues" target="_blank">github.com/hksit/hermes-cyber-suite/issues</a>
+  </p>
+
+  <h3>Quick Resources</h3>
+  <ul>
+    <li><a href="https://hksit.github.io/hermes-cyber-suite/manual.html" target="_blank">📖 Online Manual</a></li>
+    <li><a href="https://github.com/hksit/hermes-cyber-suite/issues/new" target="_blank">🐛 New Issue (GitHub)</a></li>
+    <li><a href="https://github.com/hksit/hermes-cyber-suite/issues" target="_blank">📋 All Issues</a></li>
+  </ul>
 </section>
 
 </main>

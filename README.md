@@ -84,6 +84,7 @@ This suite covers **Certificate IV in Cyber Security (22603VIC)** practical unit
 - 📋 **Report Generator** — professional PTES-standard pentest report (downloadable HTML/PDF)
 - 🔌 **USB Portable** — plug into any Linux/macOS/WSL2 machine, no pre-install needed
 - ☁️ **Cloud Connectors** — one-command deploy to Vercel, Netlify, AWS or DigitalOcean
+- 💬 **Help & Feedback** — in-app bug reports & feature requests submitted directly to GitHub Issues, with screenshot upload
 
 ---
 

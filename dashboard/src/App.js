@@ -4,6 +4,7 @@ import ThreatFeed from './ThreatFeed';
 import AIAssistant from './AIAssistant';
 import AIProviderSettings from './AIProvider';
 import TelegramConnect, { sendTelegram, loadTelegramConfig, TG } from './TelegramConnect';
+import HelpFeedback from './HelpFeedback';
 
 const TOOLS = [
   { id: 'hermes',     name: 'Hermes Agent',    icon: '🧠', cat: 'CORE',    color: '#00ff88', desc: 'Self-improving AI agent by Nous Research' },
@@ -48,6 +49,7 @@ export default function App() {
   const [showAI, setShowAI] = useState(false);
   const [showAISettings, setShowAISettings] = useState(false);
   const [showTelegram, setShowTelegram] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
   const tgCfg = loadTelegramConfig();
   const logRef = useRef(null);
   const pktRef = useRef(null);
@@ -293,6 +295,12 @@ export default function App() {
           }} title="Connect Telegram">
             ✈️ {tgCfg?.enabled ? 'TELEGRAM ●' : 'TELEGRAM'}
           </button>
+          <button onClick={()=>setShowHelp(true)} style={{
+            background:'#0a0a06',border:`1px solid #ffd74044`,
+            color:'#ffd740',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1,fontWeight:700,
+          }} title="Help & Feedback — Report bugs, request features">
+            💬 HELP
+          </button>
           {/* ONE-CLICK UPDATE BUTTON */}
           <button
             onClick={runSystemUpdate}
@@ -509,6 +517,9 @@ export default function App() {
 
       {/* ── TELEGRAM CONNECT MODAL ───────────────────────── */}
       {showTelegram && <TelegramConnect onClose={()=>setShowTelegram(false)} />}
+
+      {/* ── HELP & FEEDBACK MODAL ────────────────────────── */}
+      {showHelp && <HelpFeedback onClose={()=>setShowHelp(false)} />}
 
       {/* ── AI PROVIDER SETTINGS MODAL ───────────────────── */}
       {showAISettings && <AIProviderSettings onClose={()=>setShowAISettings(false)} />}
