@@ -1,0 +1,9 @@
+node_modules/
+dashboard/node_modules/
+dashboard/build/
+config/cloud.conf
+*.pem
+*.key
+.env
+hermes-usb.log
+.DS_Store

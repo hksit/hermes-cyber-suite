@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Hermes Agent — Cybersecurity Suite Manual</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
+  :root{--bg:#060a12;--bg2:#090d18;--bg3:#0d1525;--border:#1a2840;--green:#00ff88;--cyan:#00cfff;--yellow:#ffaa00;--red:#ff4466;--purple:#bb88ff;--text:#c8d8e8;--muted:#556677;}
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;}
+  .shell{display:flex;min-height:100vh;}
+  .sidebar{width:240px;min-width:240px;background:var(--bg2);border-right:1px solid var(--border);position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;}
+  .content{flex:1;padding:40px 48px;max-width:860px;}
+  .logo{padding:18px 16px;border-bottom:1px solid var(--border);}
+  .logo-mark{display:flex;align-items:center;gap:10px;margin-bottom:4px;}
+  .logo-icon{width:30px;height:30px;background:linear-gradient(135deg,var(--green),var(--cyan));border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;}
+  .logo-name{font-size:13px;font-weight:700;color:var(--green);letter-spacing:2px;font-family:'JetBrains Mono',monospace;}
+  .nav-s{padding:12px 12px 4px;font-size:9px;color:var(--muted);letter-spacing:3px;}
+  .nav-i{display:flex;align-items:center;gap:9px;padding:7px 14px;cursor:pointer;border-left:2px solid transparent;font-size:12px;color:var(--muted);transition:all .15s;}
+  .nav-i:hover{color:var(--text);background:var(--bg3);}
+  .nav-i.active{color:var(--cyan);background:#091520;border-left-color:var(--cyan);}
+  .page{display:none;animation:fi .25s ease;}
+  .page.active{display:block;}
+  @keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+  h1{font-size:26px;font-weight:700;margin-bottom:8px;}
+  h2{font-size:16px;font-weight:600;color:var(--cyan);margin:28px 0 12px;display:flex;align-items:center;gap:10px;}
+  h2::after{content:'';flex:1;height:1px;background:var(--border);}
+  h3{font-size:13px;font-weight:600;margin:16px 0 8px;}
+  p{font-size:13px;line-height:1.8;color:#9aacbc;margin-bottom:10px;}
+  .badge{display:inline-flex;align-items:center;gap:5px;background:#001a0a;border:1px solid var(--green);color:var(--green);font-size:10px;padding:3px 10px;border-radius:20px;letter-spacing:1px;margin-bottom:14px;font-family:'JetBrains Mono',monospace;}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0;}
+  .stat{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center;}
+  .stat-n{font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace;}
+  .stat-l{font-size:9px;color:var(--muted);letter-spacing:1px;margin-top:3px;}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin:12px 0;}
+  th{background:var(--bg3);color:var(--cyan);font-size:10px;letter-spacing:1px;padding:9px 12px;text-align:left;border-bottom:1px solid var(--border);}
+  td{padding:9px 12px;border-bottom:1px solid var(--border);color:#9aacbc;vertical-align:top;}
+  tr:last-child td{border-bottom:none;}
+  tr:hover td{background:var(--bg3);}
+  .cb{background:#060b14;border:1px solid var(--border);border-radius:7px;margin:10px 0;overflow:hidden;}
+  .ch{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;background:#080c16;border-bottom:1px solid var(--border);}
+  .cl{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;}
+  .cc{font-size:10px;color:var(--muted);cursor:pointer;padding:2px 7px;border:1px solid var(--border);border-radius:3px;background:transparent;}
+  .cc:hover{color:var(--cyan);border-color:var(--cyan);}
+  pre{padding:14px;overflow-x:auto;font-size:11px;line-height:1.7;font-family:'JetBrains Mono',monospace;}
+  .kw{color:var(--cyan);}.cm{color:var(--muted);font-style:italic;}.str{color:var(--green);}.var{color:var(--yellow);}
+  .alert{border-radius:7px;padding:10px 14px;margin:14px 0;font-size:12px;line-height:1.7;display:flex;gap:10px;}
+  .aw{background:#1a0f00;border:1px solid #ffaa0033;color:#cc8800;}
+  .ai{background:#001520;border:1px solid #00cfff33;color:#00aadd;}
+  .as{background:#001a0a;border:1px solid #00ff8833;color:#00cc66;}
+  .screen{background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin:16px 0;box-shadow:0 16px 50px #000a;}
+  .sb{background:#080c18;padding:9px 12px;display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--border);}
+  .dot{width:9px;height:9px;border-radius:50%;}
+  .st{font-size:10px;color:var(--muted);margin-left:6px;font-family:'JetBrains Mono',monospace;}
+  .sb2{padding:16px;}
+  .pill{display:inline-flex;font-size:10px;padding:2px 9px;border-radius:20px;font-family:'JetBrains Mono',monospace;margin:2px;}
+  .pg{background:#001a0a;color:var(--green);border:1px solid #00ff8822;}
+  .pc{background:#001520;color:var(--cyan);border:1px solid #00cfff22;}
+  .py{background:#1a1000;color:var(--yellow);border:1px solid #ffaa0022;}
+  .tree{background:#060b14;border:1px solid var(--border);border-radius:7px;padding:14px 18px;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:2;}
+  .td{color:var(--cyan);}.tf{color:#9aacbc;}.tc{color:var(--muted);font-style:italic;}
+  ::-webkit-scrollbar{width:3px;}
+  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
+  .sf{margin-top:auto;padding:12px 14px;border-top:1px solid var(--border);font-size:10px;color:#2a3a4a;}
+</style>
+</head>
+<body>
+<div class="shell">
+<nav class="sidebar">
+  <div class="logo">
+    <div class="logo-mark"><div class="logo-icon">⚡</div><div class="logo-name">HERMES</div></div>
+    <div style="font-size:9px;color:var(--muted);letter-spacing:3px;padding-left:40px;">CYBER SUITE</div>
+  </div>
+  <div class="nav-s">GET STARTED</div>
+  <div class="nav-i active" onclick="show('overview')"><span>🏠</span>Overview</div>
+  <div class="nav-i" onclick="show('requirements')"><span>📋</span>Requirements</div>
+  <div class="nav-i" onclick="show('install')"><span>⚙️</span>Installation</div>
+  <div class="nav-s">USAGE</div>
+  <div class="nav-i" onclick="show('dashboard')"><span>🖥️</span>Dashboard</div>
+  <div class="nav-i" onclick="show('usb')"><span>🔌</span>USB Portable</div>
+  <div class="nav-i" onclick="show('cloud')"><span>☁️</span>Cloud Deploy</div>
+  <div class="nav-s">TOOLS</div>
+  <div class="nav-i" onclick="show('tools')"><span>🛠️</span>Tool Reference</div>
+  <div class="nav-i" onclick="show('wireshark')"><span>📡</span>Wireshark</div>
+  <div class="nav-i" onclick="show('skills')"><span>⚔️</span>Hermes Skills</div>
+  <div class="nav-s">GITHUB</div>
+  <div class="nav-i" onclick="show('github')"><span>🐙</span>GitHub Setup</div>
+  <div class="nav-i" onclick="show('structure')"><span>📁</span>File Structure</div>
+  <div class="nav-s">LEGAL</div>
+  <div class="nav-i" onclick="show('legal')"><span>⚖️</span>Legal & Ethics</div>
+  <div class="sf">v1.0 · MIT License · Nous Research</div>
+</nav>
+<main class="content">
+
+<div class="page active" id="page-overview">
+  <div class="badge">⚡ HERMES AGENT · CYBERSECURITY SUITE · v1.0</div>
+  <h1>Cybersecurity Control Center</h1>
+  <p>USB-portable, cloud-deployable AI pentesting dashboard powered by Hermes Agent from Nous Research. 15 tools, 754 MITRE ATT&CK skills, real-time Wireshark monitoring.</p>
+  <div class="stats">
+    <div class="stat"><div class="stat-n" style="color:var(--green)">15</div><div class="stat-l">TOOLS</div></div>
+    <div class="stat"><div class="stat-n" style="color:var(--cyan)">754</div><div class="stat-l">MITRE SKILLS</div></div>
+    <div class="stat"><div class="stat-n" style="color:var(--yellow)">26</div><div class="stat-l">DOMAINS</div></div>
+    <div class="stat"><div class="stat-n" style="color:var(--purple)">5</div><div class="stat-l">CLOUD TARGETS</div></div>
+  </div>
+  <div class="alert aw"><span>⚠️</span><div><strong>Authorized use only.</strong> Only test systems you own or have written authorization to test.</div></div>
+</div>
+
+<div class="page" id="page-requirements">
+  <h1>Requirements</h1>
+  <table><tr><th>OS</th><th>Support</th><th>Notes</th></tr>
+    <tr><td>🐧 Linux</td><td><span class="pill pg">✓ Full</span></td><td>Recommended</td></tr>
+    <tr><td>🍎 macOS 12+</td><td><span class="pill pg">✓ Full</span></td><td>Requires Homebrew</td></tr>
+    <tr><td>🪟 Windows WSL2</td><td><span class="pill pc">~ Partial</span></td><td>Run inside WSL2 Ubuntu</td></tr>
+  </table>
+  <table><tr><th>Item</th><th>Minimum</th><th>Recommended</th></tr>
+    <tr><td>RAM</td><td>4 GB</td><td>8 GB+</td></tr>
+    <tr><td>Disk</td><td>2 GB</td><td>10 GB</td></tr>
+    <tr><td>Node.js</td><td>v20+</td><td>v22 (auto-installed)</td></tr>
+    <tr><td>USB</td><td>4 GB</td><td>16 GB USB 3.0</td></tr>
+  </table>
+</div>
+
+<div class="page" id="page-install">
+  <h1>Installation</h1>
+  <h2>Option A — USB (Recommended)</h2>
+  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
+<pre><span class="cm"># Extract to USB</span>
+unzip hermes-usb-suite.zip -d /media/YOUR_USB/
+
+<span class="cm"># Launch</span>
+<span class="kw">cd</span> /media/YOUR_USB/hermes-usb
+<span class="kw">chmod</span> +x START.sh && ./START.sh
+<span class="cm"># Opens http://localhost:3000</span></pre></div>
+  <h2>Option B — From GitHub</h2>
+  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
+<pre>git clone https://github.com/hksit/hermes-cyber-suite
+<span class="kw">cd</span> hermes-cyber-suite/dashboard
+npm install && npm start</pre></div>
+  <div class="alert as"><span>✓</span><div>After install → click <strong>⚡ INSTALL ALL</strong> in dashboard to install all 15 tools.</div></div>
+</div>
+
+<div class="page" id="page-dashboard">
+  <h1>Dashboard Guide</h1>
+  <div class="screen">
+    <div class="sb"><div class="dot" style="background:#ff5f56"></div><div class="dot" style="background:#ffbd2e"></div><div class="dot" style="background:#27c93f"></div><div class="st">hermes-dashboard · localhost:3000</div></div>
+    <div class="sb2">
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#080c18;border-radius:6px;margin-bottom:12px;border:1px solid #1a2840;">
+        <div style="display:flex;align-items:center;gap:10px"><div style="width:28px;height:28px;background:linear-gradient(135deg,#00ff88,#00cfff);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;">⚡</div><div><div style="font-size:11px;color:#00ff88;font-family:monospace;letter-spacing:2px;">HERMES AGENT</div><div style="font-size:8px;color:#445566;letter-spacing:2px;">CYBERSECURITY CONTROL CENTER</div></div></div>
+        <div style="display:flex;gap:16px"><div style="text-align:center"><div style="font-size:16px;font-weight:700;color:#00ff88;font-family:monospace;">8</div><div style="font-size:8px;color:#445566">INSTALLED</div></div><div style="text-align:center"><div style="font-size:16px;font-weight:700;color:#ffaa00;font-family:monospace;">5</div><div style="font-size:8px;color:#445566">PENDING</div></div><div style="text-align:center"><div style="font-size:16px;font-weight:700;color:#00cfff;font-family:monospace;">2</div><div style="font-size:8px;color:#445566">RUNNING</div></div></div>
+        <div style="display:flex;gap:8px"><div style="background:#081820;border:1px solid #00cfff;color:#00cfff;padding:5px 10px;border-radius:4px;font-size:9px;">📡 WIRESHARK</div><div style="background:linear-gradient(135deg,#00ff88,#00aa55);color:#001a0a;padding:5px 10px;border-radius:4px;font-size:9px;font-weight:700;">⚡ INSTALL ALL</div></div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+        <div style="background:#090d18;border:1px solid #1a2840;border-left:3px solid #00ff88;border-radius:6px;padding:10px 12px;"><div style="display:flex;justify-content:space-between"><span style="font-size:15px">🧠</span><span style="background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;font-size:9px;padding:2px 7px;border-radius:8px;">RUNNING</span></div><div style="font-size:11px;font-weight:600;color:#ddeeff;margin-top:4px;">Hermes Agent</div><div style="height:3px;background:#00ff88;border-radius:2px;margin-top:8px;"></div></div>
+        <div style="background:#090d18;border:1px solid #1a2840;border-left:3px solid #00cfff;border-radius:6px;padding:10px 12px;"><div style="display:flex;justify-content:space-between"><span style="font-size:15px">🔍</span><span style="background:#ffaa0022;color:#ffaa00;border:1px solid #ffaa0044;font-size:9px;padding:2px 7px;border-radius:8px;">⚙ 64%</span></div><div style="font-size:11px;font-weight:600;color:#ddeeff;margin-top:4px;">Nmap</div><div style="height:3px;background:#1a2840;border-radius:2px;margin-top:8px;overflow:hidden;"><div style="height:100%;width:64%;background:linear-gradient(90deg,#ffaa00,#ff6600);"></div></div></div>
+        <div style="background:#090d18;border:1px solid #1a2840;border-left:3px solid #ff4466;border-radius:6px;padding:10px 12px;"><div style="display:flex;justify-content:space-between"><span style="font-size:15px">💣</span><span style="background:#44445522;color:#666677;font-size:9px;padding:2px 7px;border-radius:8px;">PENDING</span></div><div style="font-size:11px;font-weight:600;color:#ddeeff;margin-top:4px;">Metasploit</div><div style="height:3px;background:#1a2840;border-radius:2px;margin-top:8px;"></div></div>
+        <div style="background:#090d18;border:1px solid #1a2840;border-left:3px solid #ff88cc;border-radius:6px;padding:10px 12px;"><div style="display:flex;justify-content:space-between"><span style="font-size:15px">📡</span><span style="background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;font-size:9px;padding:2px 7px;border-radius:8px;">INSTALLED</span></div><div style="font-size:11px;font-weight:600;color:#ddeeff;margin-top:4px;">Wireshark</div><div style="height:3px;background:#00ff88;border-radius:2px;margin-top:8px;"></div></div>
+      </div>
+    </div>
+  </div>
+  <table><tr><th>Button</th><th>When</th><th>Action</th></tr>
+    <tr><td><span class="pill py">INSTALL</span></td><td>Pending</td><td>Installs with live progress bar</td></tr>
+    <tr><td><span class="pill pg">START</span></td><td>Installed</td><td>Marks tool as Running</td></tr>
+    <tr><td><span style="color:#ff4466;font-family:monospace">STOP</span></td><td>Running</td><td>Stops the tool</td></tr>
+    <tr><td>↺</td><td>Installed/Running</td><td>Resets to Pending</td></tr>
+    <tr><td>⚡ INSTALL ALL</td><td>Header</td><td>Installs all pending tools</td></tr>
+    <tr><td>📡 WIRESHARK</td><td>Header</td><td>Toggles live packet panel</td></tr>
+  </table>
+</div>
+
+<div class="page" id="page-usb">
+  <h1>USB Portable</h1>
+  <p>Plug into any Linux/macOS machine — no pre-install needed on the host.</p>
+  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
+<pre><span class="cm"># Format USB as exFAT, extract ZIP to root</span>
+unzip hermes-usb-suite.zip -d /media/YOUR_USB/
+<span class="kw">chmod</span> +x /media/YOUR_USB/hermes-usb/START.sh
+
+<span class="cm"># Linux</span>
+<span class="kw">cd</span> /media/usb/hermes-usb && ./START.sh
+
+<span class="cm"># macOS</span>
+<span class="kw">cd</span> /Volumes/hermes-usb && ./START.sh</pre></div>
+  <div class="alert ai"><span>ℹ️</span><div>First run downloads npm packages (~1 min). After that fully offline.</div></div>
+</div>
+
+<div class="page" id="page-cloud">
+  <h1>Cloud Deploy</h1>
+  <p>Edit <code>config/cloud.conf</code> and run <code>START.sh</code>.</p>
+  <div class="cb"><div class="ch"><span class="cl">config/cloud.conf</span><button class="cc" onclick="copy(this)">Copy</button></div>
+<pre><span class="var">CLOUD_PROVIDER</span>=<span class="str">"vercel"</span>   <span class="cm"># vercel|netlify|aws|digitalocean|local</span>
+<span class="var">VERCEL_TOKEN</span>=<span class="str">"ghp_your_token"</span></pre></div>
+  <table><tr><th>Provider</th><th>Cost</th><th>Deploy Time</th></tr>
+    <tr><td>▲ Vercel</td><td><span class="pill pg">Free tier</span></td><td>~1 min</td></tr>
+    <tr><td>◈ Netlify</td><td><span class="pill pg">Free tier</span></td><td>~1 min</td></tr>
+    <tr><td>☁ AWS EC2</td><td><span class="pill py">~$5/mo</span></td><td>~3 min</td></tr>
+    <tr><td>🌊 DigitalOcean</td><td><span class="pill py">~$5/mo</span></td><td>~3 min</td></tr>
+  </table>
+</div>
+
+<div class="page" id="page-tools">
+  <h1>Tool Reference</h1>
+  <table><tr><th>Tool</th><th>Category</th><th>Purpose</th></tr>
+    <tr><td>🧠 Hermes Agent</td><td><span class="pill pg">Core</span></td><td>Self-improving AI agent</td></tr>
+    <tr><td>🐳 Docker</td><td><span class="pill pg">Core</span></td><td>Sandboxed execution</td></tr>
+    <tr><td>🔍 Nmap</td><td><span class="pill pc">Recon</span></td><td>Network scanner</td></tr>
+    <tr><td>📡 Wireshark</td><td><span class="pill py">Monitor</span></td><td>Packet capture</td></tr>
+    <tr><td>💣 Metasploit</td><td style="color:#ff4466">Exploit</td><td>Exploitation framework</td></tr>
+    <tr><td>🗄️ SQLMap</td><td style="color:#ff4466">Exploit</td><td>SQL injection</td></tr>
+    <tr><td>🌐 Subfinder</td><td><span class="pill pc">Recon</span></td><td>Subdomain discovery</td></tr>
+    <tr><td>🕵️ WhatWeb</td><td><span class="pill pc">Recon</span></td><td>Web fingerprinting</td></tr>
+    <tr><td>🔓 Hydra</td><td style="color:#ff4466">Exploit</td><td>Password brute-force</td></tr>
+    <tr><td>🔥 Burp Suite</td><td><span class="pill py">Web</span></td><td>Web security proxy</td></tr>
+    <tr><td>📶 Aircrack-ng</td><td style="color:#bb88ff">Wireless</td><td>WiFi auditing</td></tr>
+    <tr><td>🔨 John the Ripper</td><td style="color:#ff4466">Exploit</td><td>Password cracking</td></tr>
+    <tr><td>⚔️ Cyber Skills</td><td><span class="pill pg">Skills</span></td><td>754 MITRE skills</td></tr>
+    <tr><td>🕸️ Web Pentest</td><td><span class="pill pg">Skills</span></td><td>Web pentesting</td></tr>
+    <tr><td>🔬 Code Audit</td><td><span class="pill pg">Skills</span></td><td>SAST scanning</td></tr>
+  </table>
+</div>
+
+<div class="page" id="page-wireshark">
+  <h1>Wireshark Monitor</h1>
+  <p>Click <strong>📡 START WIRESHARK</strong> in dashboard header for live color-coded packets.</p>
+  <table><tr><th>Color</th><th>Type</th><th>Meaning</th></tr>
+    <tr><td style="color:#00cfff">■ Cyan</td><td>[PKT]</td><td>Normal packets</td></tr>
+    <tr><td style="color:#ffaa00">■ Yellow</td><td>[WARN]</td><td>Suspicious traffic</td></tr>
+    <tr><td style="color:#445566">■ Dim</td><td>[INFO]</td><td>System messages</td></tr>
+  </table>
+  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
+<pre>tshark -i eth0                 <span class="cm"># capture</span>
+tshark -i eth0 -Y <span class="str">"http"</span>      <span class="cm"># filter HTTP</span>
+tshark -i eth0 -w capture.pcap <span class="cm"># save to file</span></pre></div>
+</div>
+
+<div class="page" id="page-skills">
+  <h1>Hermes Skills</h1>
+  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
+<pre>hermes skills install github:mukul975/Anthropic-Cybersecurity-Skills
+hermes skills install security-web-pentest
+hermes skills install security-code-audit
+hermes skills browse</pre></div>
+  <p style="margin-top:12px"><strong>26 Domains:</strong> Reconnaissance · OSINT · Web App Testing · API Security · Exploitation · Privilege Escalation · Lateral Movement · Active Directory · Cloud Security · Container Security · CI/CD · Wireless · Mobile · Forensics · Malware Analysis · Threat Intel · Incident Response · Cryptography · Reverse Engineering · Social Engineering · AI Security · Compliance · Report Generation</p>
+</div>
+
+<div class="page" id="page-github">
+  <h1>GitHub Setup</h1>
+  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
+<pre>git init
+git add .
+git commit -m <span class="str">"Initial commit — Hermes Cybersecurity Suite"</span>
+git branch -M main
+git remote add origin https://github.com/hksit/hermes-cyber-suite
+git push -u origin main</pre></div>
+  <div class="alert aw"><span>⚠️</span><div>Never commit <code>config/cloud.conf</code> — it contains your API keys. It is excluded by .gitignore.</div></div>
+</div>
+
+<div class="page" id="page-structure">
+  <h1>File Structure</h1>
+  <div class="tree">
+<span class="td">hermes-cyber-suite/</span>
+├── <span class="tf">START.sh</span>                <span class="tc">← USB launcher</span>
+├── <span class="tf">README.md</span>
+├── <span class="tf">.gitignore</span>
+├── <span class="td">docs/</span>
+│   └── <span class="tf">manual.html</span>         <span class="tc">← this file</span>
+├── <span class="td">config/</span>
+│   ├── <span class="tf">cloud.conf.example</span>
+│   └── <span class="tf">.gitignore</span>
+├── <span class="td">dashboard/</span>
+│   ├── <span class="tf">package.json</span>
+│   ├── <span class="td">public/</span>index.html
+│   └── <span class="td">src/</span>
+│       ├── <span class="tf">index.js</span>
+│       └── <span class="tf">App.js</span>
+└── <span class="td">cloud-connectors/</span>
+    ├── <span class="tf">deploy-vercel.sh</span>
+    ├── <span class="tf">deploy-netlify.sh</span>
+    ├── <span class="tf">deploy-aws.sh</span>
+    └── <span class="tf">deploy-digitalocean.sh</span>
+  </div>
+</div>
+
+<div class="page" id="page-legal">
+  <h1>Legal & Ethics</h1>
+  <div class="alert aw"><span>⚠️</span><div><strong>Authorized use only.</strong> Unauthorized pentesting is a criminal offence.</div></div>
+  <table><tr><th>Rule</th><th>Detail</th></tr>
+    <tr><td>✍️ Written Auth</td><td>Always get written permission first</td></tr>
+    <tr><td>🏠 Scope</td><td>Only test within agreed scope</td></tr>
+    <tr><td>📝 Document</td><td>Keep logs of all activity</td></tr>
+    <tr><td>🔒 Data</td><td>Handle discovered data securely</td></tr>
+  </table>
+  <table><tr><th>Country</th><th>Law</th></tr>
+    <tr><td>🇦🇺 Australia</td><td>Criminal Code Act 1995 — Part 10.7</td></tr>
+    <tr><td>🇺🇸 USA</td><td>Computer Fraud and Abuse Act (CFAA)</td></tr>
+    <tr><td>🇬🇧 UK</td><td>Computer Misuse Act 1990</td></tr>
+    <tr><td>🇮🇳 India</td><td>IT Act 2000 — Section 43, 66</td></tr>
+  </table>
+  <p style="font-size:11px;color:var(--muted);margin-top:20px">MIT License · Hermes Agent by Nous Research · Dashboard by Claude · github.com/hksit/hermes-cyber-suite</p>
+</div>
+
+</main>
+</div>
+<script>
+function show(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.nav-i').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+id).classList.add('active');
+  document.querySelectorAll('.nav-i').forEach(n=>{if(n.getAttribute('onclick')==="show('"+id+"')")n.classList.add('active');});
+}
+function copy(btn){
+  const code=btn.closest('.cb').querySelector('pre').innerText;
+  navigator.clipboard.writeText(code).then(()=>{btn.textContent='Copied!';btn.style.color='#00ff88';setTimeout(()=>{btn.textContent='Copy';btn.style.color='';},2000);});
+}
+</script>
+</body>
+</html>
