@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { downloadReport } from './ReportGenerator';
 
 const TOOLS = [
   { id: 'hermes',     name: 'Hermes Agent',    icon: '🧠', cat: 'CORE',    color: '#00ff88', desc: 'Self-improving AI agent by Nous Research' },
@@ -29,6 +30,12 @@ export default function App() {
   const [logs, setLogs] = useState(['[SYS] Hermes Cybersecurity Control Center initialised','[SYS] Ready — click Install to begin']);
   const [packets, setPackets] = useState([]);
   const [wireshark, setWireshark] = useState(false);
+  const [showReport, setShowReport] = useState(false);
+  const [reportFindings, setReportFindings] = useState([
+    { title: 'Example: Open Port 22 (SSH)', severity: 'LOW', tool: 'Nmap', target: 'localhost', description: 'SSH port is open and accessible. Ensure key-based authentication is enforced.', recommendation: 'Disable password authentication. Use SSH keys only. Restrict access via firewall.', mitre: 'T1021.004 — Remote Services: SSH' },
+  ]);
+  const [engagementDetails, setEngagementDetails] = useState({ target: 'localhost', client: 'Internal', startDate: new Date().toISOString().split('T')[0], endDate: new Date().toISOString().split('T')[0], scope: 'localhost, 127.0.0.1', authorization: 'Self-authorized — testing own system' });
+  const [newFinding, setNewFinding] = useState({ title:'', severity:'HIGH', tool:'Manual', target:'', description:'', evidence:'', recommendation:'', mitre:'', cvss:'', cve:'' });
   const logRef = useRef(null);
   const pktRef = useRef(null);
   const wsRef = useRef(null);
@@ -142,6 +149,9 @@ export default function App() {
           <button onClick={installAll} style={{background:'linear-gradient(135deg,#00ff88,#00aa55)',border:'none',color:'#001a0a',padding:'6px 14px',borderRadius:4,cursor:'pointer',fontSize:11,fontWeight:700,letterSpacing:1}}>
             ⚡ INSTALL ALL
           </button>
+          <button onClick={()=>setShowReport(r=>!r)} style={{background:showReport?'#1a0820':'#100a20',border:`1px solid ${showReport?'#ff88cc':'#7c4dff'}`,color:showReport?'#ff88cc':'#b39ddb',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}}>
+            📋 {showReport?'HIDE REPORT':'GENERATE REPORT'}
+          </button>
         </div>
       </div>
 
@@ -227,6 +237,88 @@ export default function App() {
           </div>
         </div>
       </div>
+
+      {/* REPORT PANEL */}
+      {showReport && (
+        <div style={{background:BG2,borderTop:`2px solid #7c4dff`,padding:24}}>
+          <div style={{maxWidth:900,margin:'0 auto'}}>
+            <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:20,flexWrap:'wrap',gap:12}}>
+              <div>
+                <div style={{fontSize:16,color:'#b39ddb',fontWeight:700,letterSpacing:2}}>📋 PENTEST REPORT GENERATOR</div>
+                <div style={{fontSize:10,color:'#445566',marginTop:4}}>Fill in engagement details and findings, then download a professional HTML report</div>
+              </div>
+              <button onClick={()=>downloadReport(reportFindings,engagementDetails)}
+                style={{background:'linear-gradient(135deg,#7c4dff,#b39ddb)',border:'none',color:'#fff',padding:'10px 20px',borderRadius:6,cursor:'pointer',fontSize:12,fontWeight:700,letterSpacing:1}}>
+                ⬇ DOWNLOAD REPORT
+              </button>
+            </div>
+
+            {/* Engagement Details */}
+            <div style={{background:BG3,border:`1px solid ${BORDER}`,borderRadius:8,padding:16,marginBottom:16}}>
+              <div style={{fontSize:11,color:'#b39ddb',letterSpacing:2,marginBottom:12}}>ENGAGEMENT DETAILS</div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(220px,1fr))',gap:10}}>
+                {[['target','Target / URL'],['client','Client Name'],['startDate','Start Date'],['endDate','End Date'],['scope','Scope'],['authorization','Authorization']].map(([k,lbl])=>(
+                  <div key={k}>
+                    <div style={{fontSize:9,color:'#445566',marginBottom:4,letterSpacing:1}}>{lbl.toUpperCase()}</div>
+                    <input value={engagementDetails[k]||''} onChange={e=>setEngagementDetails(d=>({...d,[k]:e.target.value}))}
+                      style={{width:'100%',background:'#0a0f1e',border:`1px solid ${BORDER}`,color:'#c8d8e8',padding:'6px 10px',borderRadius:4,fontSize:12,fontFamily:'monospace'}}/>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Findings list */}
+            <div style={{background:BG3,border:`1px solid ${BORDER}`,borderRadius:8,padding:16,marginBottom:16}}>
+              <div style={{fontSize:11,color:'#b39ddb',letterSpacing:2,marginBottom:12}}>FINDINGS ({reportFindings.length})</div>
+              {reportFindings.map((f,i)=>(
+                <div key={i} style={{display:'flex',alignItems:'center',gap:10,background:'#0a0f1e',border:`1px solid ${BORDER}`,borderRadius:6,padding:'8px 12px',marginBottom:8}}>
+                  <span style={{fontSize:10,color:{CRITICAL:'#ff1744',HIGH:'#ff5252',MEDIUM:'#ffd740',LOW:'#69f0ae',INFO:'#4fc3f7'}[f.severity],background:'rgba(0,0,0,.3)',padding:'2px 8px',borderRadius:10,fontWeight:700,minWidth:70,textAlign:'center'}}>{f.severity}</span>
+                  <span style={{flex:1,fontSize:12}}>{f.title}</span>
+                  <span style={{fontSize:10,color:'#445566'}}>{f.tool}</span>
+                  <button onClick={()=>setReportFindings(fs=>fs.filter((_,j)=>j!==i))}
+                    style={{background:'transparent',border:`1px solid #ff4466`,color:'#ff4466',padding:'2px 8px',borderRadius:4,cursor:'pointer',fontSize:10}}>✕</button>
+                </div>
+              ))}
+            </div>
+
+            {/* Add finding form */}
+            <div style={{background:BG3,border:`1px solid #7c4dff40`,borderRadius:8,padding:16}}>
+              <div style={{fontSize:11,color:'#b39ddb',letterSpacing:2,marginBottom:12}}>ADD FINDING</div>
+              <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(200px,1fr))',gap:10,marginBottom:10}}>
+                {[['title','Title (required)'],['tool','Tool'],['target','Target'],['cvss','CVSS Score'],['cve','CVE'],['mitre','MITRE ATT&CK']].map(([k,lbl])=>(
+                  <div key={k}>
+                    <div style={{fontSize:9,color:'#445566',marginBottom:4,letterSpacing:1}}>{lbl.toUpperCase()}</div>
+                    <input value={newFinding[k]||''} onChange={e=>setNewFinding(f=>({...f,[k]:e.target.value}))}
+                      style={{width:'100%',background:'#0a0f1e',border:`1px solid ${BORDER}`,color:'#c8d8e8',padding:'6px 10px',borderRadius:4,fontSize:12,fontFamily:'monospace'}}/>
+                  </div>
+                ))}
+                <div>
+                  <div style={{fontSize:9,color:'#445566',marginBottom:4,letterSpacing:1}}>SEVERITY</div>
+                  <select value={newFinding.severity} onChange={e=>setNewFinding(f=>({...f,severity:e.target.value}))}
+                    style={{width:'100%',background:'#0a0f1e',border:`1px solid ${BORDER}`,color:'#c8d8e8',padding:'6px 10px',borderRadius:4,fontSize:12}}>
+                    {['CRITICAL','HIGH','MEDIUM','LOW','INFO'].map(s=><option key={s}>{s}</option>)}
+                  </select>
+                </div>
+              </div>
+              {[['description','Description'],['evidence','Evidence / Proof of Concept'],['recommendation','Recommendation']].map(([k,lbl])=>(
+                <div key={k} style={{marginBottom:10}}>
+                  <div style={{fontSize:9,color:'#445566',marginBottom:4,letterSpacing:1}}>{lbl.toUpperCase()}</div>
+                  <textarea value={newFinding[k]||''} onChange={e=>setNewFinding(f=>({...f,[k]:e.target.value}))} rows={2}
+                    style={{width:'100%',background:'#0a0f1e',border:`1px solid ${BORDER}`,color:'#c8d8e8',padding:'6px 10px',borderRadius:4,fontSize:12,fontFamily:'monospace',resize:'vertical'}}/>
+                </div>
+              ))}
+              <button onClick={()=>{
+                if(!newFinding.title.trim()) return;
+                setReportFindings(fs=>[...fs,{...newFinding}]);
+                setNewFinding({title:'',severity:'HIGH',tool:'Manual',target:'',description:'',evidence:'',recommendation:'',mitre:'',cvss:'',cve:''});
+                addLog(`[REPORT] Finding added: ${newFinding.title} (${newFinding.severity})`);
+              }} style={{background:'rgba(124,77,255,.2)',border:`1px solid #7c4dff`,color:'#b39ddb',padding:'8px 20px',borderRadius:6,cursor:'pointer',fontSize:12,fontWeight:700,letterSpacing:1}}>
+                + ADD FINDING
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
