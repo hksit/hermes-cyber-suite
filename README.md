@@ -4,6 +4,8 @@
 
 ![License](https://img.shields.io/badge/license-MIT-green) ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20WSL2-blue) ![Tools](https://img.shields.io/badge/tools-15-cyan) ![MITRE Skills](https://img.shields.io/badge/MITRE%20skills-754-orange)
 
+📖 **[View Full Interactive Manual with Screenshots](https://hksit.github.io/hermes-cyber-suite/manual.html)**
+
 ---
 
 ## ✨ Features
@@ -56,7 +58,7 @@ chmod +x START.sh && ./START.sh
 ### Local from Source
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/hermes-cyber-suite
+git clone https://github.com/hksit/hermes-cyber-suite
 cd hermes-cyber-suite/dashboard
 npm install && npm start
 ```
