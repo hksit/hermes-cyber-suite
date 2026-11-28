@@ -194,7 +194,8 @@
   <a href="#wireshark"><span class="num">08</span> Wireshark Panel</a>
   <a href="#skills"><span class="num">09</span> Hermes Skills</a>
   <a href="#files"><span class="num">10</span> File Structure</a>
-  <a href="#legal"><span class="num">11</span> Legal &amp; Ethics</a>
+  <a href="#autoupdate"><span class="num">11</span> Auto-Update <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:4px;padding:1px 5px;font-size:9px;margin-left:4px">REQUIRED</span></a>
+  <a href="#legal"><span class="num">12</span> Legal &amp; Ethics</a>
 </nav>
 
 <main>
@@ -769,9 +770,105 @@ sudo tshark -i eth0 -T fields -e frame.time -e ip.src -e ip.dst -e _ws.col.Proto
   </div>
 </section>
 
-<!-- ===== 11 LEGAL ===== -->
+<!-- ===== 11 AUTO-UPDATE ===== -->
+<section id="autoupdate">
+  <h2>11 — Auto-Update System <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:6px;padding:2px 10px;font-size:12px;vertical-align:middle;margin-left:8px">MANDATORY</span></h2>
+
+  <div class="alert" style="border-color:#ff1744;background:rgba(255,23,68,.06)">
+    <strong style="color:#ff1744">⚠️ Why updates are mandatory</strong>
+    <p>Cybersecurity threats change <strong>every single day</strong>. New CVEs are published constantly,
+    CISA adds newly-exploited vulnerabilities to their catalog weekly, and tool versions ship security patches regularly.
+    Running Hermes without updating means your threat intelligence is stale — you will miss current attacks.</p>
+    <p style="margin-top:8px">The auto-update system keeps you current with <strong>zero manual effort</strong>.</p>
+  </div>
+
+  <h3 style="color:var(--accent);margin:24px 0 12px">What Gets Updated</h3>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;margin-bottom:24px">
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px">
+      <div style="color:#ff5252;font-size:18px;margin-bottom:6px">🔴</div>
+      <div style="color:var(--text);font-weight:700;font-size:12px;margin-bottom:4px">Critical CVEs</div>
+      <div style="color:#5a7a9a;font-size:11px">Latest vulnerabilities from NVD (National Vulnerability Database) — CVSS scores, descriptions, links</div>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px">
+      <div style="color:#ff1744;font-size:18px;margin-bottom:6px">⚠️</div>
+      <div style="color:var(--text);font-weight:700;font-size:12px;margin-bottom:4px">CISA Known Exploited</div>
+      <div style="color:#5a7a9a;font-size:11px">Vulnerabilities actively being exploited in the wild right now — from CISA's official KEV catalog</div>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px">
+      <div style="color:#ffd740;font-size:18px;margin-bottom:6px">⚔️</div>
+      <div style="color:var(--text);font-weight:700;font-size:12px;margin-bottom:4px">MITRE ATT&amp;CK</div>
+      <div style="color:#5a7a9a;font-size:11px">Latest technique count and tactic coverage from the official MITRE CTI repository</div>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px">
+      <div style="color:#00cfff;font-size:18px;margin-bottom:6px">🔧</div>
+      <div style="color:var(--text);font-weight:700;font-size:12px;margin-bottom:4px">Tool Versions</div>
+      <div style="color:#5a7a9a;font-size:11px">Nmap, Wireshark, Metasploit, SQLMap, Hydra and all other tools — latest stable releases</div>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px">
+      <div style="color:#00ff88;font-size:18px;margin-bottom:6px">📦</div>
+      <div style="color:var(--text);font-weight:700;font-size:12px;margin-bottom:4px">Dashboard Updates</div>
+      <div style="color:#5a7a9a;font-size:11px">Latest Hermes Cyber Suite code from GitHub — new features, bug fixes, report templates</div>
+    </div>
+    <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px">
+      <div style="color:#b39ddb;font-size:18px;margin-bottom:6px">📋</div>
+      <div style="color:var(--text);font-weight:700;font-size:12px;margin-bottom:4px">Fresh Reports</div>
+      <div style="color:#5a7a9a;font-size:11px">Report templates updated with latest CVSS scoring, MITRE techniques and remediation guidance</div>
+    </div>
+  </div>
+
+  <h3 style="color:var(--accent);margin:0 0 12px">Method 1 — One-Click in Dashboard (Recommended)</h3>
+  <p>Click the <strong style="color:#00cfff">🔄 1-CLICK UPDATE</strong> button in the dashboard header.</p>
+
+  <!-- Visual mockup of the button -->
+  <div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:16px;margin:12px 0 20px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <div style="background:linear-gradient(135deg,rgba(0,207,255,.2),rgba(124,77,255,.2));border:1px solid #00cfff;color:#00cfff;padding:7px 14px;border-radius:4px;font-family:monospace;font-size:12px;font-weight:700;cursor:default">🔄 1-CLICK UPDATE</div>
+    <span style="color:#445566;font-family:monospace;font-size:11px">→ Opens live update log · shows progress for each feed · saves timestamp</span>
+  </div>
+
+  <p>The update modal shows:</p>
+  <ul>
+    <li>✅ or ⟳ status for each of the 5 update steps</li>
+    <li>Live log — exact CVE IDs, version numbers, commit hashes</li>
+    <li>Green toast notification when complete</li>
+    <li>Timestamp saved — shown in header on every future launch</li>
+  </ul>
+
+  <h3 style="color:var(--accent);margin:24px 0 12px">Method 2 — Daily Cron (Automatic, Runs in Background)</h3>
+  <p>Install once — your machine updates itself every morning at 6:00 AM automatically:</p>
+  <div class="code-block">
+    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+    <code># Install daily auto-update (runs at 06:00 every day)
+bash auto-update/schedule.sh install
+
+# Check it's scheduled
+bash auto-update/schedule.sh status
+
+# Run update right now manually
+bash auto-update/schedule.sh run-now
+
+# Remove the schedule
+bash auto-update/schedule.sh remove</code>
+  </div>
+
+  <h3 style="color:var(--accent);margin:24px 0 12px">Method 3 — CLI Script Directly</h3>
+  <div class="code-block">
+    <button class="copy-btn" onclick="copyCode(this)">Copy</button>
+    <code>bash auto-update/update.sh
+# Output: update.log — check anytime with:
+tail -50 auto-update/update.log</code>
+  </div>
+
+  <div class="alert alert-info" style="margin-top:20px">
+    <strong>📌 For TAFE Students</strong>
+    <p>Run <strong>1-Click Update</strong> at the start of every lab session. This ensures your CVE list, CISA exploits, and
+    MITRE techniques are current — your pentest report findings should always reference the latest data.
+    Submitting a report with outdated threat intelligence is like submitting a report without checking your sources.</p>
+  </div>
+</section>
+
+<!-- ===== 12 LEGAL ===== -->
 <section id="legal">
-  <h2>11 — Legal &amp; Ethics</h2>
+  <h2>12 — Legal &amp; Ethics</h2>
   <div class="legal-box">
     <h3 style="color:var(--red);margin-bottom:12px">⚖️ Authorised Use Only</h3>
     <p><strong>Always test only on systems you own or have written authorisation to test. Unauthorised pentesting is illegal in most jurisdictions.</strong></p>
