@@ -247,7 +247,109 @@
 <section id="installation">
   <h2>03 — Installation</h2>
 
-  <h3>Method 1 — GitHub Clone (Recommended)</h3>
+  <!-- OS selector tabs -->
+  <div style="display:flex;gap:8px;margin-bottom:20px;flex-wrap:wrap;">
+    <button onclick="showOS('windows')" id="tab-windows" style="padding:8px 18px;border-radius:6px;border:2px solid #00cfff;background:#00cfff22;color:#00cfff;cursor:pointer;font-weight:700;font-family:monospace;font-size:12px;">🪟 Windows</button>
+    <button onclick="showOS('linux')" id="tab-linux" style="padding:8px 18px;border-radius:6px;border:1px solid #334455;background:transparent;color:#667788;cursor:pointer;font-family:monospace;font-size:12px;">🐧 Linux</button>
+    <button onclick="showOS('mac')" id="tab-mac" style="padding:8px 18px;border-radius:6px;border:1px solid #334455;background:transparent;color:#667788;cursor:pointer;font-family:monospace;font-size:12px;">🍎 macOS</button>
+  </div>
+
+  <!-- WINDOWS INSTALL -->
+  <div id="os-windows">
+    <div class="note" style="border-color:#00cfff44;background:#00cfff08;">
+      ℹ️ <strong>Windows users:</strong> Hermes runs inside WSL2 (Windows Subsystem for Linux) — a full Ubuntu environment built into Windows 10 and 11. The dashboard opens in your normal Chrome or Edge browser.
+    </div>
+
+    <h3>🪟 Step 1 — Enable WSL2</h3>
+    <p>Open <strong>PowerShell as Administrator</strong> (right-click Start → Windows PowerShell (Admin)) and run:</p>
+    <pre><code>wsl --install</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+    <p>Your computer will install Ubuntu and ask you to restart. <strong>Restart when prompted.</strong></p>
+    <div class="note">💡 On most TAFE lab machines WSL2 is already installed. Skip to Step 2 and open <strong>Ubuntu</strong> from the Start Menu.</div>
+
+    <h3>🪟 Step 2 — Open Ubuntu</h3>
+    <p>After restarting, open <strong>Ubuntu</strong> from the Start Menu (search "Ubuntu"). The first time it will ask you to create a username and password — use anything simple like <code>student</code> / <code>student</code>.</p>
+
+    <h3>🪟 Step 3 — Install Node.js &amp; Git</h3>
+    <p>In the Ubuntu terminal, run:</p>
+    <pre><code>curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt-get install -y nodejs git</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+
+    <h3>🪟 Step 4 — Clone &amp; Launch Hermes</h3>
+    <pre><code>git clone https://github.com/hksit/hermes-cyber-suite.git
+cd hermes-cyber-suite/dashboard
+npm install
+npm start</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+    <p>Open <strong>http://localhost:3000</strong> in Chrome or Edge. The dashboard will load.</p>
+
+    <h3>🪟 Shortcut for Next Time</h3>
+    <p>After the first setup, you only need to run this in Ubuntu each time:</p>
+    <pre><code>cd hermes-cyber-suite/dashboard && npm start</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+
+    <h3>🪟 Troubleshooting</h3>
+    <table>
+      <tr><th>Problem</th><th>Fix</th></tr>
+      <tr><td><code>wsl --install</code> not found</td><td>Update Windows — requires Windows 10 version 2004+ or Windows 11</td></tr>
+      <tr><td>Ubuntu not in Start Menu</td><td>Open Microsoft Store → search "Ubuntu" → Install</td></tr>
+      <tr><td>Port 3000 already in use</td><td>Run <code>npm start -- --port 3001</code> and open localhost:3001</td></tr>
+      <tr><td>npm command not found</td><td>Re-run the Node.js install command in Step 3</td></tr>
+      <tr><td>Dashboard not loading in browser</td><td>Make sure npm start is still running in Ubuntu terminal — don't close it</td></tr>
+    </table>
+  </div>
+
+  <!-- LINUX INSTALL -->
+  <div id="os-linux" style="display:none;">
+    <h3>🐧 Linux — Native Install</h3>
+    <p>Install Node.js and Git, then clone and run:</p>
+    <pre><code># Ubuntu / Debian / Kali
+sudo apt update && sudo apt install -y nodejs npm git
+
+# Fedora / RHEL / Rocky
+sudo dnf install -y nodejs npm git
+
+# Then clone and launch:
+git clone https://github.com/hksit/hermes-cyber-suite.git
+cd hermes-cyber-suite/dashboard
+npm install
+npm start
+# → Open http://localhost:3000</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+  </div>
+
+  <!-- MACOS INSTALL -->
+  <div id="os-mac" style="display:none;">
+    <h3>🍎 macOS Install</h3>
+    <pre><code># Install Homebrew if not already installed
+/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+
+# Install Node and Git
+brew install node git
+
+# Clone and launch
+git clone https://github.com/hksit/hermes-cyber-suite.git
+cd hermes-cyber-suite/dashboard
+npm install
+npm start
+# → Open http://localhost:3000</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+  </div>
+
+  <script>
+  function showOS(os) {
+    ['windows','linux','mac'].forEach(o => {
+      document.getElementById('os-'+o).style.display = o===os ? 'block' : 'none';
+      const tab = document.getElementById('tab-'+o);
+      if(o===os){ tab.style.border='2px solid #00cfff'; tab.style.background='#00cfff22'; tab.style.color='#00cfff'; tab.style.fontWeight='700'; }
+      else { tab.style.border='1px solid #334455'; tab.style.background='transparent'; tab.style.color='#667788'; tab.style.fontWeight='normal'; }
+    });
+  }
+  // Auto-detect OS on page load
+  (function(){
+    const ua = navigator.userAgent;
+    if(/Windows/.test(ua)) showOS('windows');
+    else if(/Mac/.test(ua)) showOS('mac');
+    else showOS('linux');
+  })();
+  </script>
+
+  <h3>Method — USB Portable</h3>
   <div class="steps">
     <div class="step">
       <div class="step-num">1</div>

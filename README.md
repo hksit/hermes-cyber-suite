@@ -112,19 +112,67 @@ This suite covers **Certificate IV in Cyber Security (22603VIC)** practical unit
 
 ## 🚀 Quick Start
 
-### For Students — Local Setup (5 minutes)
+### 🪟 Windows (WSL2) — Recommended for Windows Users
+
+**Step 1 — Enable WSL2** (one-time, requires restart)
+```powershell
+# Run in PowerShell as Administrator
+wsl --install
+# Restart your computer when prompted
+```
+
+**Step 2 — Open Ubuntu** (from Start Menu after restart)
 ```bash
-# 1. Clone the repo
+# WSL2 Ubuntu terminal — run these commands:
+
+# Install Node.js
+curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
+sudo apt-get install -y nodejs git
+
+# Clone and launch Hermes
 git clone https://github.com/hksit/hermes-cyber-suite.git
 cd hermes-cyber-suite/dashboard
+npm install
+npm start
+# → Open http://localhost:3000 in your Windows browser (Chrome/Edge)
+```
 
-# 2. Install and launch
+> 💡 **TAFE Lab tip:** WSL2 is already installed on most Windows 10/11 lab machines. Just open **Ubuntu** from the Start Menu and go from Step 2.
+
+---
+
+### 🐧 Linux — Native (Best Performance)
+```bash
+# Install Node.js (if not already installed)
+sudo apt install nodejs npm git   # Ubuntu/Debian
+# or
+sudo dnf install nodejs npm git   # Fedora/RHEL
+
+# Clone and launch
+git clone https://github.com/hksit/hermes-cyber-suite.git
+cd hermes-cyber-suite/dashboard
 npm install
 npm start
 # → Dashboard opens at http://localhost:3000
 ```
 
-### USB Portable (Plug into any lab machine)
+---
+
+### 🍎 macOS
+```bash
+# Install Homebrew if needed: https://brew.sh
+brew install node git
+
+git clone https://github.com/hksit/hermes-cyber-suite.git
+cd hermes-cyber-suite/dashboard
+npm install
+npm start
+# → Dashboard opens at http://localhost:3000
+```
+
+---
+
+### 💾 USB Portable (Plug into any lab machine)
 ```bash
 # Extract to USB drive, then:
 cd /media/YOUR_USB/hermes-cyber-suite
@@ -132,7 +180,7 @@ chmod +x START.sh && ./START.sh
 # → Dashboard opens automatically
 ```
 
-### Docker
+### 🐳 Docker
 ```bash
 docker build -t hermes-dashboard .
 docker run -p 3000:3000 hermes-dashboard
