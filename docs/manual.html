@@ -1,316 +1,821 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"/>
-<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-<title>Hermes Agent — Cybersecurity Suite Manual</title>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hermes Agent Cybersecurity Suite — Interactive Manual</title>
 <style>
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
-  :root{--bg:#060a12;--bg2:#090d18;--bg3:#0d1525;--border:#1a2840;--green:#00ff88;--cyan:#00cfff;--yellow:#ffaa00;--red:#ff4466;--purple:#bb88ff;--text:#c8d8e8;--muted:#556677;}
-  *{margin:0;padding:0;box-sizing:border-box;}
-  body{background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;}
-  .shell{display:flex;min-height:100vh;}
-  .sidebar{width:240px;min-width:240px;background:var(--bg2);border-right:1px solid var(--border);position:sticky;top:0;height:100vh;overflow-y:auto;display:flex;flex-direction:column;}
-  .content{flex:1;padding:40px 48px;max-width:860px;}
-  .logo{padding:18px 16px;border-bottom:1px solid var(--border);}
-  .logo-mark{display:flex;align-items:center;gap:10px;margin-bottom:4px;}
-  .logo-icon{width:30px;height:30px;background:linear-gradient(135deg,var(--green),var(--cyan));border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:15px;}
-  .logo-name{font-size:13px;font-weight:700;color:var(--green);letter-spacing:2px;font-family:'JetBrains Mono',monospace;}
-  .nav-s{padding:12px 12px 4px;font-size:9px;color:var(--muted);letter-spacing:3px;}
-  .nav-i{display:flex;align-items:center;gap:9px;padding:7px 14px;cursor:pointer;border-left:2px solid transparent;font-size:12px;color:var(--muted);transition:all .15s;}
-  .nav-i:hover{color:var(--text);background:var(--bg3);}
-  .nav-i.active{color:var(--cyan);background:#091520;border-left-color:var(--cyan);}
-  .page{display:none;animation:fi .25s ease;}
-  .page.active{display:block;}
-  @keyframes fi{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
-  h1{font-size:26px;font-weight:700;margin-bottom:8px;}
-  h2{font-size:16px;font-weight:600;color:var(--cyan);margin:28px 0 12px;display:flex;align-items:center;gap:10px;}
-  h2::after{content:'';flex:1;height:1px;background:var(--border);}
-  h3{font-size:13px;font-weight:600;margin:16px 0 8px;}
-  p{font-size:13px;line-height:1.8;color:#9aacbc;margin-bottom:10px;}
-  .badge{display:inline-flex;align-items:center;gap:5px;background:#001a0a;border:1px solid var(--green);color:var(--green);font-size:10px;padding:3px 10px;border-radius:20px;letter-spacing:1px;margin-bottom:14px;font-family:'JetBrains Mono',monospace;}
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0;}
-  .stat{background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:14px;text-align:center;}
-  .stat-n{font-size:22px;font-weight:700;font-family:'JetBrains Mono',monospace;}
-  .stat-l{font-size:9px;color:var(--muted);letter-spacing:1px;margin-top:3px;}
-  table{width:100%;border-collapse:collapse;font-size:12px;margin:12px 0;}
-  th{background:var(--bg3);color:var(--cyan);font-size:10px;letter-spacing:1px;padding:9px 12px;text-align:left;border-bottom:1px solid var(--border);}
-  td{padding:9px 12px;border-bottom:1px solid var(--border);color:#9aacbc;vertical-align:top;}
-  tr:last-child td{border-bottom:none;}
-  tr:hover td{background:var(--bg3);}
-  .cb{background:#060b14;border:1px solid var(--border);border-radius:7px;margin:10px 0;overflow:hidden;}
-  .ch{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;background:#080c16;border-bottom:1px solid var(--border);}
-  .cl{font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace;}
-  .cc{font-size:10px;color:var(--muted);cursor:pointer;padding:2px 7px;border:1px solid var(--border);border-radius:3px;background:transparent;}
-  .cc:hover{color:var(--cyan);border-color:var(--cyan);}
-  pre{padding:14px;overflow-x:auto;font-size:11px;line-height:1.7;font-family:'JetBrains Mono',monospace;}
-  .kw{color:var(--cyan);}.cm{color:var(--muted);font-style:italic;}.str{color:var(--green);}.var{color:var(--yellow);}
-  .alert{border-radius:7px;padding:10px 14px;margin:14px 0;font-size:12px;line-height:1.7;display:flex;gap:10px;}
-  .aw{background:#1a0f00;border:1px solid #ffaa0033;color:#cc8800;}
-  .ai{background:#001520;border:1px solid #00cfff33;color:#00aadd;}
-  .as{background:#001a0a;border:1px solid #00ff8833;color:#00cc66;}
-  .screen{background:var(--bg2);border:1px solid var(--border);border-radius:10px;overflow:hidden;margin:16px 0;box-shadow:0 16px 50px #000a;}
-  .sb{background:#080c18;padding:9px 12px;display:flex;align-items:center;gap:7px;border-bottom:1px solid var(--border);}
-  .dot{width:9px;height:9px;border-radius:50%;}
-  .st{font-size:10px;color:var(--muted);margin-left:6px;font-family:'JetBrains Mono',monospace;}
-  .sb2{padding:16px;}
-  .pill{display:inline-flex;font-size:10px;padding:2px 9px;border-radius:20px;font-family:'JetBrains Mono',monospace;margin:2px;}
-  .pg{background:#001a0a;color:var(--green);border:1px solid #00ff8822;}
-  .pc{background:#001520;color:var(--cyan);border:1px solid #00cfff22;}
-  .py{background:#1a1000;color:var(--yellow);border:1px solid #ffaa0022;}
-  .tree{background:#060b14;border:1px solid var(--border);border-radius:7px;padding:14px 18px;font-family:'JetBrains Mono',monospace;font-size:11px;line-height:2;}
-  .td{color:var(--cyan);}.tf{color:#9aacbc;}.tc{color:var(--muted);font-style:italic;}
-  ::-webkit-scrollbar{width:3px;}
-  ::-webkit-scrollbar-thumb{background:var(--border);border-radius:2px;}
-  .sf{margin-top:auto;padding:12px 14px;border-top:1px solid var(--border);font-size:10px;color:#2a3a4a;}
+  :root {
+    --bg: #080b14; --bg2: #090d18; --bg3: #0d1525; --bg4: #111a2e;
+    --border: #1a2840; --accent: #4fc3f7; --accent2: #7c4dff;
+    --green: #69f0ae; --red: #ff5252; --yellow: #ffd740; --orange: #ff9100;
+    --text: #c8d8f0; --muted: #5a7a9a; --code-bg: #0a0f1e;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; display: flex; min-height: 100vh; }
+
+  /* SIDEBAR */
+  nav { width: 260px; min-width: 260px; background: var(--bg2); border-right: 1px solid var(--border); padding: 24px 0; position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+  .nav-logo { padding: 0 20px 20px; border-bottom: 1px solid var(--border); margin-bottom: 12px; }
+  .nav-logo h1 { font-size: 16px; color: var(--accent); letter-spacing: 2px; text-transform: uppercase; }
+  .nav-logo p { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  nav a { display: block; padding: 10px 20px; color: var(--muted); text-decoration: none; font-size: 13px; border-left: 3px solid transparent; transition: all .2s; }
+  nav a:hover, nav a.active { color: var(--accent); border-left-color: var(--accent); background: rgba(79,195,247,.06); }
+  nav a .num { color: var(--border); margin-right: 8px; font-size: 11px; }
+
+  /* MAIN */
+  main { flex: 1; padding: 48px; max-width: 960px; }
+  section { margin-bottom: 72px; scroll-margin-top: 24px; }
+  h2 { font-size: 26px; color: var(--accent); margin-bottom: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  h3 { font-size: 17px; color: var(--text); margin: 28px 0 12px; }
+  h4 { font-size: 14px; color: var(--accent); margin: 20px 0 8px; text-transform: uppercase; letter-spacing: 1px; }
+  p { line-height: 1.7; color: var(--text); margin-bottom: 12px; }
+  ul, ol { padding-left: 20px; margin-bottom: 12px; }
+  li { line-height: 1.8; }
+
+  /* BADGES */
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 24px; }
+  .badge { padding: 4px 12px; border-radius: 20px; font-size: 11px; font-weight: 600; letter-spacing: .5px; }
+  .badge-blue { background: rgba(79,195,247,.15); color: var(--accent); border: 1px solid rgba(79,195,247,.3); }
+  .badge-green { background: rgba(105,240,174,.15); color: var(--green); border: 1px solid rgba(105,240,174,.3); }
+  .badge-purple { background: rgba(124,77,255,.15); color: #b39ddb; border: 1px solid rgba(124,77,255,.3); }
+  .badge-orange { background: rgba(255,145,0,.15); color: var(--orange); border: 1px solid rgba(255,145,0,.3); }
+
+  /* CODE */
+  pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 16px; overflow-x: auto; margin: 12px 0; position: relative; }
+  code { font-family: 'Cascadia Code', 'Fira Code', monospace; font-size: 13px; color: #a8d8f0; }
+  .copy-btn { position: absolute; top: 8px; right: 8px; background: var(--bg3); border: 1px solid var(--border); color: var(--muted); padding: 4px 10px; border-radius: 4px; font-size: 11px; cursor: pointer; transition: all .2s; }
+  .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
+  .copy-btn.copied { color: var(--green); border-color: var(--green); }
+  .inline { display: inline; background: var(--code-bg); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; font-family: monospace; font-size: 12px; color: #a8d8f0; }
+
+  /* ALERT BOXES */
+  .alert { border-radius: 8px; padding: 14px 18px; margin: 16px 0; border-left: 4px solid; }
+  .alert-info { background: rgba(79,195,247,.08); border-color: var(--accent); }
+  .alert-warn { background: rgba(255,215,64,.08); border-color: var(--yellow); }
+  .alert-danger { background: rgba(255,82,82,.08); border-color: var(--red); }
+  .alert-success { background: rgba(105,240,174,.08); border-color: var(--green); }
+  .alert strong { font-size: 12px; letter-spacing: 1px; text-transform: uppercase; }
+  .alert p { margin: 4px 0 0; font-size: 13px; }
+
+  /* STEPS */
+  .steps { counter-reset: steps; }
+  .step { display: flex; gap: 16px; margin-bottom: 20px; }
+  .step-num { flex-shrink: 0; width: 32px; height: 32px; border-radius: 50%; background: rgba(79,195,247,.15); border: 1px solid var(--accent); color: var(--accent); font-size: 13px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+  .step-body { flex: 1; padding-top: 4px; }
+
+  /* TABLES */
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13px; }
+  th { background: var(--bg3); color: var(--accent); padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); font-size: 11px; letter-spacing: 1px; text-transform: uppercase; }
+  td { padding: 10px 14px; border-bottom: 1px solid rgba(26,40,64,.5); vertical-align: top; }
+  tr:hover td { background: rgba(79,195,247,.03); }
+
+  /* ===== SCREEN MOCKUPS ===== */
+  .screen-wrap { margin: 24px 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 20px 60px rgba(0,0,0,.6); }
+  .screen-titlebar { background: #0a0e1a; padding: 10px 16px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--border); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; }
+  .dot-red { background: #ff5f57; } .dot-yellow { background: #febc2e; } .dot-green { background: #28c840; }
+  .screen-url { flex: 1; background: var(--bg3); border-radius: 4px; padding: 4px 10px; font-size: 11px; color: var(--muted); margin-left: 8px; font-family: monospace; }
+  .screen-body { background: var(--bg); }
+
+  /* Dashboard mockup */
+  .dash { display: flex; height: 580px; }
+  .dash-side { width: 220px; min-width: 220px; background: var(--bg2); border-right: 1px solid var(--border); display: flex; flex-direction: column; }
+  .dash-logo { padding: 16px; border-bottom: 1px solid var(--border); }
+  .dash-logo-title { font-size: 15px; color: var(--accent); letter-spacing: 2px; font-weight: 700; }
+  .dash-logo-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+  .dash-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--border); border-bottom: 1px solid var(--border); }
+  .dash-stat { background: var(--bg2); padding: 10px; text-align: center; }
+  .dash-stat-num { font-size: 20px; font-weight: 700; }
+  .dash-stat-lbl { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 2px; }
+  .s-installed { color: var(--green); } .s-running { color: var(--accent); } .s-pending { color: var(--yellow); } .s-failed { color: var(--red); }
+  .dash-cats { padding: 12px; border-bottom: 1px solid var(--border); }
+  .dash-cats-title { font-size: 9px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; margin-bottom: 8px; }
+  .cat-btn { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 5px; border: none; background: transparent; color: var(--muted); font-size: 11px; cursor: pointer; margin-bottom: 2px; transition: all .15s; }
+  .cat-btn.active { background: rgba(79,195,247,.12); color: var(--accent); }
+  .cat-btn:hover { background: rgba(79,195,247,.06); color: var(--text); }
+  .dash-install-all { margin: 12px; }
+  .btn-install-all { width: 100%; padding: 8px; border: 1px solid var(--accent); background: rgba(79,195,247,.1); color: var(--accent); border-radius: 6px; font-size: 11px; font-weight: 600; cursor: pointer; letter-spacing: .5px; }
+  .dash-main { flex: 1; overflow-y: auto; display: flex; flex-direction: column; }
+  .dash-toolbar { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .dash-toolbar-title { font-size: 12px; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; }
+  .dash-tools-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1px; background: var(--border); flex: 1; }
+  .tool-card { background: var(--bg3); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
+  .tool-header { display: flex; align-items: center; gap: 10px; }
+  .tool-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; }
+  .tool-name { font-size: 13px; font-weight: 600; }
+  .tool-desc { font-size: 11px; color: var(--muted); line-height: 1.4; }
+  .tool-status { font-size: 10px; padding: 2px 8px; border-radius: 10px; align-self: flex-start; font-weight: 600; }
+  .st-installed { background: rgba(105,240,174,.15); color: var(--green); }
+  .st-pending { background: rgba(255,215,64,.12); color: var(--yellow); }
+  .st-running { background: rgba(79,195,247,.15); color: var(--accent); }
+  .tool-actions { display: flex; gap: 6px; margin-top: 2px; }
+  .tool-btn { padding: 4px 10px; border-radius: 4px; font-size: 10px; border: 1px solid; cursor: pointer; font-weight: 600; }
+  .btn-install { border-color: var(--accent); color: var(--accent); background: rgba(79,195,247,.08); }
+  .btn-start { border-color: var(--green); color: var(--green); background: rgba(105,240,174,.08); }
+  .btn-stop { border-color: var(--red); color: var(--red); background: rgba(255,82,82,.08); }
+  .progress-bar { height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent2)); width: 68%; }
+
+  /* Wireshark mockup */
+  .wireshark-panel { background: var(--bg); border-top: 1px solid var(--border); }
+  .ws-header { padding: 10px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); background: var(--bg2); }
+  .ws-dot-live { width: 8px; height: 8px; border-radius: 50%; background: var(--red); animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .3; } }
+  .ws-title { font-size: 12px; color: var(--accent); font-weight: 600; }
+  .ws-packets { display: grid; grid-template-columns: auto auto auto auto 1fr; gap: 0; font-size: 10px; font-family: monospace; }
+  .wp { padding: 3px 8px; border-bottom: 1px solid rgba(26,40,64,.4); }
+  .wp:nth-child(10n+1),.wp:nth-child(10n+2),.wp:nth-child(10n+3),.wp:nth-child(10n+4),.wp:nth-child(10n+5) { background: rgba(79,195,247,.03); }
+  .wp-t { color: var(--muted); } .wp-src { color: var(--accent); } .wp-dst { color: var(--yellow); } .wp-p { color: var(--orange); } .wp-info { color: var(--text); }
+
+  /* Log panel */
+  .log-panel { background: var(--code-bg); border-top: 1px solid var(--border); padding: 10px 14px; font-family: monospace; font-size: 10px; max-height: 100px; overflow-y: auto; }
+  .log-line { padding: 2px 0; }
+  .log-ok { color: var(--green); } .log-info { color: var(--accent); } .log-warn { color: var(--yellow); }
+
+  /* File structure */
+  .tree { font-family: monospace; font-size: 13px; line-height: 1.8; background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 20px; }
+  .tree .dir { color: var(--accent); font-weight: 600; }
+  .tree .file { color: var(--text); }
+  .tree .comment { color: var(--muted); font-size: 11px; }
+  .tree .secret { color: var(--red); }
+
+  /* Tool reference cards */
+  .tool-ref-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin: 16px 0; }
+  .tool-ref-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .trc-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .trc-icon { font-size: 22px; }
+  .trc-name { font-size: 13px; font-weight: 700; }
+  .trc-cat { font-size: 10px; color: var(--muted); }
+  .trc-desc { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .trc-install { margin-top: 8px; font-size: 11px; color: var(--accent); font-family: monospace; background: var(--code-bg); padding: 4px 8px; border-radius: 4px; display: inline-block; }
+
+  /* START.sh flow */
+  .flow { display: flex; align-items: flex-start; gap: 0; flex-wrap: wrap; margin: 20px 0; }
+  .flow-step { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; min-width: 140px; }
+  .flow-arrow { color: var(--accent); font-size: 20px; padding: 20px 8px; align-self: center; }
+  .flow-step-title { font-size: 11px; color: var(--accent); font-weight: 700; text-transform: uppercase; letter-spacing: .5px; }
+  .flow-step-detail { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.4; }
+
+  /* Cloud deploy table */
+  .deploy-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin: 16px 0; }
+  .deploy-card { background: var(--bg3); border: 1px solid var(--border); border-radius: 8px; padding: 16px; }
+  .deploy-card h4 { color: var(--accent); font-size: 13px; margin-bottom: 8px; }
+  .deploy-card p { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .deploy-card code { font-size: 11px; color: #a8d8f0; display: block; background: var(--code-bg); padding: 4px 8px; border-radius: 4px; margin-top: 6px; }
+
+  /* Legal */
+  .legal-box { background: rgba(255,82,82,.06); border: 1px solid rgba(255,82,82,.25); border-radius: 8px; padding: 20px; }
+
+  @media (max-width: 768px) {
+    nav { display: none; }
+    main { padding: 24px; }
+    .dash { flex-direction: column; height: auto; }
+    .dash-side { width: 100%; min-width: auto; }
+    .dash-tools-grid { grid-template-columns: 1fr; }
+    .deploy-grid { grid-template-columns: 1fr; }
+  }
 </style>
 </head>
 <body>
-<div class="shell">
-<nav class="sidebar">
-  <div class="logo">
-    <div class="logo-mark"><div class="logo-icon">⚡</div><div class="logo-name">HERMES</div></div>
-    <div style="font-size:9px;color:var(--muted);letter-spacing:3px;padding-left:40px;">CYBER SUITE</div>
+
+<nav id="sidebar">
+  <div class="nav-logo">
+    <h1>⚡ HERMES</h1>
+    <p>Cybersecurity Suite Manual</p>
   </div>
-  <div class="nav-s">GET STARTED</div>
-  <div class="nav-i active" onclick="show('overview')"><span>🏠</span>Overview</div>
-  <div class="nav-i" onclick="show('requirements')"><span>📋</span>Requirements</div>
-  <div class="nav-i" onclick="show('install')"><span>⚙️</span>Installation</div>
-  <div class="nav-s">USAGE</div>
-  <div class="nav-i" onclick="show('dashboard')"><span>🖥️</span>Dashboard</div>
-  <div class="nav-i" onclick="show('usb')"><span>🔌</span>USB Portable</div>
-  <div class="nav-i" onclick="show('cloud')"><span>☁️</span>Cloud Deploy</div>
-  <div class="nav-s">TOOLS</div>
-  <div class="nav-i" onclick="show('tools')"><span>🛠️</span>Tool Reference</div>
-  <div class="nav-i" onclick="show('wireshark')"><span>📡</span>Wireshark</div>
-  <div class="nav-i" onclick="show('skills')"><span>⚔️</span>Hermes Skills</div>
-  <div class="nav-s">GITHUB</div>
-  <div class="nav-i" onclick="show('github')"><span>🐙</span>GitHub Setup</div>
-  <div class="nav-i" onclick="show('structure')"><span>📁</span>File Structure</div>
-  <div class="nav-s">LEGAL</div>
-  <div class="nav-i" onclick="show('legal')"><span>⚖️</span>Legal & Ethics</div>
-  <div class="sf">v1.0 · MIT License · Nous Research</div>
+  <a href="#overview" class="active"><span class="num">01</span> Overview</a>
+  <a href="#requirements"><span class="num">02</span> Requirements</a>
+  <a href="#installation"><span class="num">03</span> Installation</a>
+  <a href="#dashboard"><span class="num">04</span> Dashboard UI</a>
+  <a href="#usb"><span class="num">05</span> USB Portable</a>
+  <a href="#cloud"><span class="num">06</span> Cloud Deploy</a>
+  <a href="#tools"><span class="num">07</span> Tool Reference</a>
+  <a href="#wireshark"><span class="num">08</span> Wireshark Panel</a>
+  <a href="#skills"><span class="num">09</span> Hermes Skills</a>
+  <a href="#files"><span class="num">10</span> File Structure</a>
+  <a href="#legal"><span class="num">11</span> Legal &amp; Ethics</a>
 </nav>
-<main class="content">
 
-<div class="page active" id="page-overview">
-  <div class="badge">⚡ HERMES AGENT · CYBERSECURITY SUITE · v1.0</div>
-  <h1>Cybersecurity Control Center</h1>
-  <p>USB-portable, cloud-deployable AI pentesting dashboard powered by Hermes Agent from Nous Research. 15 tools, 754 MITRE ATT&CK skills, real-time Wireshark monitoring.</p>
-  <div class="stats">
-    <div class="stat"><div class="stat-n" style="color:var(--green)">15</div><div class="stat-l">TOOLS</div></div>
-    <div class="stat"><div class="stat-n" style="color:var(--cyan)">754</div><div class="stat-l">MITRE SKILLS</div></div>
-    <div class="stat"><div class="stat-n" style="color:var(--yellow)">26</div><div class="stat-l">DOMAINS</div></div>
-    <div class="stat"><div class="stat-n" style="color:var(--purple)">5</div><div class="stat-l">CLOUD TARGETS</div></div>
+<main>
+
+<!-- ===== 01 OVERVIEW ===== -->
+<section id="overview">
+  <h2>01 — Overview</h2>
+  <div class="badge-row">
+    <span class="badge badge-blue">React 18</span>
+    <span class="badge badge-green">MIT License</span>
+    <span class="badge badge-purple">Hermes Agent</span>
+    <span class="badge badge-orange">15 Security Tools</span>
+    <span class="badge badge-blue">USB Portable</span>
   </div>
-  <div class="alert aw"><span>⚠️</span><div><strong>Authorized use only.</strong> Only test systems you own or have written authorization to test.</div></div>
-</div>
+  <p>The <strong>Hermes Agent Cybersecurity Suite</strong> is a self-contained, dark-themed security operations control center. It combines the Hermes AI agent (by Nous Research) with 15 professional security tools in a single React 18 dashboard — deployable locally, from USB, or to the cloud in minutes.</p>
+  <p>Key highlights:</p>
+  <ul>
+    <li>🤖 <strong>Hermes AI Agent</strong> — open-source, persistent memory, self-improving, 754 MITRE ATT&amp;CK skills</li>
+    <li>🛡️ <strong>15 Security Tools</strong> — Nmap, Metasploit, Wireshark, SQLMap, Hydra, Burp Suite, and more</li>
+    <li>📡 <strong>Live Wireshark Panel</strong> — real-time packet capture inside the dashboard</li>
+    <li>☁️ <strong>Cloud Connectors</strong> — Vercel, Netlify, AWS EC2, DigitalOcean with one-line deploy</li>
+    <li>🔌 <strong>USB Portable</strong> — plug-and-play on Linux, macOS, and WSL2</li>
+    <li>📂 <strong>GitHub Hosted</strong> — <a href="https://github.com/hksit/hermes-cyber-suite" style="color:var(--accent)">github.com/hksit/hermes-cyber-suite</a></li>
+  </ul>
+</section>
 
-<div class="page" id="page-requirements">
-  <h1>Requirements</h1>
-  <table><tr><th>OS</th><th>Support</th><th>Notes</th></tr>
-    <tr><td>🐧 Linux</td><td><span class="pill pg">✓ Full</span></td><td>Recommended</td></tr>
-    <tr><td>🍎 macOS 12+</td><td><span class="pill pg">✓ Full</span></td><td>Requires Homebrew</td></tr>
-    <tr><td>🪟 Windows WSL2</td><td><span class="pill pc">~ Partial</span></td><td>Run inside WSL2 Ubuntu</td></tr>
+<!-- ===== 02 REQUIREMENTS ===== -->
+<section id="requirements">
+  <h2>02 — Requirements</h2>
+  <table>
+    <tr><th>Component</th><th>Minimum</th><th>Notes</th></tr>
+    <tr><td>Node.js</td><td>16+</td><td>START.sh auto-installs if missing</td></tr>
+    <tr><td>npm</td><td>8+</td><td>Bundled with Node</td></tr>
+    <tr><td>OS</td><td>Linux / macOS / WSL2</td><td>Windows native via WSL2</td></tr>
+    <tr><td>RAM</td><td>2 GB</td><td>4 GB recommended with Metasploit</td></tr>
+    <tr><td>Disk</td><td>500 MB</td><td>Plus tool installations</td></tr>
+    <tr><td>Git</td><td>Any version</td><td>For GitHub clone method</td></tr>
   </table>
-  <table><tr><th>Item</th><th>Minimum</th><th>Recommended</th></tr>
-    <tr><td>RAM</td><td>4 GB</td><td>8 GB+</td></tr>
-    <tr><td>Disk</td><td>2 GB</td><td>10 GB</td></tr>
-    <tr><td>Node.js</td><td>v20+</td><td>v22 (auto-installed)</td></tr>
-    <tr><td>USB</td><td>4 GB</td><td>16 GB USB 3.0</td></tr>
-  </table>
-</div>
+  <div class="alert alert-info">
+    <strong>ℹ️ Note</strong>
+    <p>Cloud deployment additionally requires API tokens for the chosen provider. See the Config section for details.</p>
+  </div>
+</section>
 
-<div class="page" id="page-install">
-  <h1>Installation</h1>
-  <h2>Option A — USB (Recommended)</h2>
-  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
-<pre><span class="cm"># Extract to USB</span>
-unzip hermes-usb-suite.zip -d /media/YOUR_USB/
+<!-- ===== 03 INSTALLATION ===== -->
+<section id="installation">
+  <h2>03 — Installation</h2>
 
-<span class="cm"># Launch</span>
-<span class="kw">cd</span> /media/YOUR_USB/hermes-usb
-<span class="kw">chmod</span> +x START.sh && ./START.sh
-<span class="cm"># Opens http://localhost:3000</span></pre></div>
-  <h2>Option B — From GitHub</h2>
-  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
-<pre>git clone https://github.com/hksit/hermes-cyber-suite
-<span class="kw">cd</span> hermes-cyber-suite/dashboard
-npm install && npm start</pre></div>
-  <div class="alert as"><span>✓</span><div>After install → click <strong>⚡ INSTALL ALL</strong> in dashboard to install all 15 tools.</div></div>
-</div>
-
-<div class="page" id="page-dashboard">
-  <h1>Dashboard Guide</h1>
-  <div class="screen">
-    <div class="sb"><div class="dot" style="background:#ff5f56"></div><div class="dot" style="background:#ffbd2e"></div><div class="dot" style="background:#27c93f"></div><div class="st">hermes-dashboard · localhost:3000</div></div>
-    <div class="sb2">
-      <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#080c18;border-radius:6px;margin-bottom:12px;border:1px solid #1a2840;">
-        <div style="display:flex;align-items:center;gap:10px"><div style="width:28px;height:28px;background:linear-gradient(135deg,#00ff88,#00cfff);border-radius:6px;display:flex;align-items:center;justify-content:center;font-size:14px;">⚡</div><div><div style="font-size:11px;color:#00ff88;font-family:monospace;letter-spacing:2px;">HERMES AGENT</div><div style="font-size:8px;color:#445566;letter-spacing:2px;">CYBERSECURITY CONTROL CENTER</div></div></div>
-        <div style="display:flex;gap:16px"><div style="text-align:center"><div style="font-size:16px;font-weight:700;color:#00ff88;font-family:monospace;">8</div><div style="font-size:8px;color:#445566">INSTALLED</div></div><div style="text-align:center"><div style="font-size:16px;font-weight:700;color:#ffaa00;font-family:monospace;">5</div><div style="font-size:8px;color:#445566">PENDING</div></div><div style="text-align:center"><div style="font-size:16px;font-weight:700;color:#00cfff;font-family:monospace;">2</div><div style="font-size:8px;color:#445566">RUNNING</div></div></div>
-        <div style="display:flex;gap:8px"><div style="background:#081820;border:1px solid #00cfff;color:#00cfff;padding:5px 10px;border-radius:4px;font-size:9px;">📡 WIRESHARK</div><div style="background:linear-gradient(135deg,#00ff88,#00aa55);color:#001a0a;padding:5px 10px;border-radius:4px;font-size:9px;font-weight:700;">⚡ INSTALL ALL</div></div>
+  <h3>Method 1 — GitHub Clone (Recommended)</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body">
+        <p>Clone the repository:</p>
+        <pre><code>git clone https://github.com/hksit/hermes-cyber-suite.git
+cd hermes-cyber-suite</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-        <div style="background:#090d18;border:1px solid #1a2840;border-left:3px solid #00ff88;border-radius:6px;padding:10px 12px;"><div style="display:flex;justify-content:space-between"><span style="font-size:15px">🧠</span><span style="background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;font-size:9px;padding:2px 7px;border-radius:8px;">RUNNING</span></div><div style="font-size:11px;font-weight:600;color:#ddeeff;margin-top:4px;">Hermes Agent</div><div style="height:3px;background:#00ff88;border-radius:2px;margin-top:8px;"></div></div>
-        <div style="background:#090d18;border:1px solid #1a2840;border-left:3px solid #00cfff;border-radius:6px;padding:10px 12px;"><div style="display:flex;justify-content:space-between"><span style="font-size:15px">🔍</span><span style="background:#ffaa0022;color:#ffaa00;border:1px solid #ffaa0044;font-size:9px;padding:2px 7px;border-radius:8px;">⚙ 64%</span></div><div style="font-size:11px;font-weight:600;color:#ddeeff;margin-top:4px;">Nmap</div><div style="height:3px;background:#1a2840;border-radius:2px;margin-top:8px;overflow:hidden;"><div style="height:100%;width:64%;background:linear-gradient(90deg,#ffaa00,#ff6600);"></div></div></div>
-        <div style="background:#090d18;border:1px solid #1a2840;border-left:3px solid #ff4466;border-radius:6px;padding:10px 12px;"><div style="display:flex;justify-content:space-between"><span style="font-size:15px">💣</span><span style="background:#44445522;color:#666677;font-size:9px;padding:2px 7px;border-radius:8px;">PENDING</span></div><div style="font-size:11px;font-weight:600;color:#ddeeff;margin-top:4px;">Metasploit</div><div style="height:3px;background:#1a2840;border-radius:2px;margin-top:8px;"></div></div>
-        <div style="background:#090d18;border:1px solid #1a2840;border-left:3px solid #ff88cc;border-radius:6px;padding:10px 12px;"><div style="display:flex;justify-content:space-between"><span style="font-size:15px">📡</span><span style="background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;font-size:9px;padding:2px 7px;border-radius:8px;">INSTALLED</span></div><div style="font-size:11px;font-weight:600;color:#ddeeff;margin-top:4px;">Wireshark</div><div style="height:3px;background:#00ff88;border-radius:2px;margin-top:8px;"></div></div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <p>Make START.sh executable and run it:</p>
+        <pre><code>chmod +x START.sh
+./START.sh</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body">
+        <p>The dashboard opens automatically at <span class="inline">http://localhost:3000</span></p>
       </div>
     </div>
   </div>
-  <table><tr><th>Button</th><th>When</th><th>Action</th></tr>
-    <tr><td><span class="pill py">INSTALL</span></td><td>Pending</td><td>Installs with live progress bar</td></tr>
-    <tr><td><span class="pill pg">START</span></td><td>Installed</td><td>Marks tool as Running</td></tr>
-    <tr><td><span style="color:#ff4466;font-family:monospace">STOP</span></td><td>Running</td><td>Stops the tool</td></tr>
-    <tr><td>↺</td><td>Installed/Running</td><td>Resets to Pending</td></tr>
-    <tr><td>⚡ INSTALL ALL</td><td>Header</td><td>Installs all pending tools</td></tr>
-    <tr><td>📡 WIRESHARK</td><td>Header</td><td>Toggles live packet panel</td></tr>
-  </table>
-</div>
 
-<div class="page" id="page-usb">
-  <h1>USB Portable</h1>
-  <p>Plug into any Linux/macOS machine — no pre-install needed on the host.</p>
-  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
-<pre><span class="cm"># Format USB as exFAT, extract ZIP to root</span>
-unzip hermes-usb-suite.zip -d /media/YOUR_USB/
-<span class="kw">chmod</span> +x /media/YOUR_USB/hermes-usb/START.sh
-
-<span class="cm"># Linux</span>
-<span class="kw">cd</span> /media/usb/hermes-usb && ./START.sh
-
-<span class="cm"># macOS</span>
-<span class="kw">cd</span> /Volumes/hermes-usb && ./START.sh</pre></div>
-  <div class="alert ai"><span>ℹ️</span><div>First run downloads npm packages (~1 min). After that fully offline.</div></div>
-</div>
-
-<div class="page" id="page-cloud">
-  <h1>Cloud Deploy</h1>
-  <p>Edit <code>config/cloud.conf</code> and run <code>START.sh</code>.</p>
-  <div class="cb"><div class="ch"><span class="cl">config/cloud.conf</span><button class="cc" onclick="copy(this)">Copy</button></div>
-<pre><span class="var">CLOUD_PROVIDER</span>=<span class="str">"vercel"</span>   <span class="cm"># vercel|netlify|aws|digitalocean|local</span>
-<span class="var">VERCEL_TOKEN</span>=<span class="str">"ghp_your_token"</span></pre></div>
-  <table><tr><th>Provider</th><th>Cost</th><th>Deploy Time</th></tr>
-    <tr><td>▲ Vercel</td><td><span class="pill pg">Free tier</span></td><td>~1 min</td></tr>
-    <tr><td>◈ Netlify</td><td><span class="pill pg">Free tier</span></td><td>~1 min</td></tr>
-    <tr><td>☁ AWS EC2</td><td><span class="pill py">~$5/mo</span></td><td>~3 min</td></tr>
-    <tr><td>🌊 DigitalOcean</td><td><span class="pill py">~$5/mo</span></td><td>~3 min</td></tr>
-  </table>
-</div>
-
-<div class="page" id="page-tools">
-  <h1>Tool Reference</h1>
-  <table><tr><th>Tool</th><th>Category</th><th>Purpose</th></tr>
-    <tr><td>🧠 Hermes Agent</td><td><span class="pill pg">Core</span></td><td>Self-improving AI agent</td></tr>
-    <tr><td>🐳 Docker</td><td><span class="pill pg">Core</span></td><td>Sandboxed execution</td></tr>
-    <tr><td>🔍 Nmap</td><td><span class="pill pc">Recon</span></td><td>Network scanner</td></tr>
-    <tr><td>📡 Wireshark</td><td><span class="pill py">Monitor</span></td><td>Packet capture</td></tr>
-    <tr><td>💣 Metasploit</td><td style="color:#ff4466">Exploit</td><td>Exploitation framework</td></tr>
-    <tr><td>🗄️ SQLMap</td><td style="color:#ff4466">Exploit</td><td>SQL injection</td></tr>
-    <tr><td>🌐 Subfinder</td><td><span class="pill pc">Recon</span></td><td>Subdomain discovery</td></tr>
-    <tr><td>🕵️ WhatWeb</td><td><span class="pill pc">Recon</span></td><td>Web fingerprinting</td></tr>
-    <tr><td>🔓 Hydra</td><td style="color:#ff4466">Exploit</td><td>Password brute-force</td></tr>
-    <tr><td>🔥 Burp Suite</td><td><span class="pill py">Web</span></td><td>Web security proxy</td></tr>
-    <tr><td>📶 Aircrack-ng</td><td style="color:#bb88ff">Wireless</td><td>WiFi auditing</td></tr>
-    <tr><td>🔨 John the Ripper</td><td style="color:#ff4466">Exploit</td><td>Password cracking</td></tr>
-    <tr><td>⚔️ Cyber Skills</td><td><span class="pill pg">Skills</span></td><td>754 MITRE skills</td></tr>
-    <tr><td>🕸️ Web Pentest</td><td><span class="pill pg">Skills</span></td><td>Web pentesting</td></tr>
-    <tr><td>🔬 Code Audit</td><td><span class="pill pg">Skills</span></td><td>SAST scanning</td></tr>
-  </table>
-</div>
-
-<div class="page" id="page-wireshark">
-  <h1>Wireshark Monitor</h1>
-  <p>Click <strong>📡 START WIRESHARK</strong> in dashboard header for live color-coded packets.</p>
-  <table><tr><th>Color</th><th>Type</th><th>Meaning</th></tr>
-    <tr><td style="color:#00cfff">■ Cyan</td><td>[PKT]</td><td>Normal packets</td></tr>
-    <tr><td style="color:#ffaa00">■ Yellow</td><td>[WARN]</td><td>Suspicious traffic</td></tr>
-    <tr><td style="color:#445566">■ Dim</td><td>[INFO]</td><td>System messages</td></tr>
-  </table>
-  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
-<pre>tshark -i eth0                 <span class="cm"># capture</span>
-tshark -i eth0 -Y <span class="str">"http"</span>      <span class="cm"># filter HTTP</span>
-tshark -i eth0 -w capture.pcap <span class="cm"># save to file</span></pre></div>
-</div>
-
-<div class="page" id="page-skills">
-  <h1>Hermes Skills</h1>
-  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
-<pre>hermes skills install github:mukul975/Anthropic-Cybersecurity-Skills
-hermes skills install security-web-pentest
-hermes skills install security-code-audit
-hermes skills browse</pre></div>
-  <p style="margin-top:12px"><strong>26 Domains:</strong> Reconnaissance · OSINT · Web App Testing · API Security · Exploitation · Privilege Escalation · Lateral Movement · Active Directory · Cloud Security · Container Security · CI/CD · Wireless · Mobile · Forensics · Malware Analysis · Threat Intel · Incident Response · Cryptography · Reverse Engineering · Social Engineering · AI Security · Compliance · Report Generation</p>
-</div>
-
-<div class="page" id="page-github">
-  <h1>GitHub Setup</h1>
-  <div class="cb"><div class="ch"><span class="cl">BASH</span><button class="cc" onclick="copy(this)">Copy</button></div>
-<pre>git init
-git add .
-git commit -m <span class="str">"Initial commit — Hermes Cybersecurity Suite"</span>
-git branch -M main
-git remote add origin https://github.com/hksit/hermes-cyber-suite
-git push -u origin main</pre></div>
-  <div class="alert aw"><span>⚠️</span><div>Never commit <code>config/cloud.conf</code> — it contains your API keys. It is excluded by .gitignore.</div></div>
-</div>
-
-<div class="page" id="page-structure">
-  <h1>File Structure</h1>
-  <div class="tree">
-<span class="td">hermes-cyber-suite/</span>
-├── <span class="tf">START.sh</span>                <span class="tc">← USB launcher</span>
-├── <span class="tf">README.md</span>
-├── <span class="tf">.gitignore</span>
-├── <span class="td">docs/</span>
-│   └── <span class="tf">manual.html</span>         <span class="tc">← this file</span>
-├── <span class="td">config/</span>
-│   ├── <span class="tf">cloud.conf.example</span>
-│   └── <span class="tf">.gitignore</span>
-├── <span class="td">dashboard/</span>
-│   ├── <span class="tf">package.json</span>
-│   ├── <span class="td">public/</span>index.html
-│   └── <span class="td">src/</span>
-│       ├── <span class="tf">index.js</span>
-│       └── <span class="tf">App.js</span>
-└── <span class="td">cloud-connectors/</span>
-    ├── <span class="tf">deploy-vercel.sh</span>
-    ├── <span class="tf">deploy-netlify.sh</span>
-    ├── <span class="tf">deploy-aws.sh</span>
-    └── <span class="tf">deploy-digitalocean.sh</span>
+  <h3>Method 2 — USB Portable</h3>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">1</div>
+      <div class="step-body"><p>Copy the entire <span class="inline">hermes-cyber-suite/</span> folder to your USB drive.</p></div>
+    </div>
+    <div class="step">
+      <div class="step-num">2</div>
+      <div class="step-body">
+        <p>On the target machine, navigate to the USB and run:</p>
+        <pre><code>./START.sh</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">3</div>
+      <div class="step-body"><p>START.sh will detect the OS, install Node.js if needed, and launch the dashboard.</p></div>
+    </div>
   </div>
-</div>
 
-<div class="page" id="page-legal">
-  <h1>Legal & Ethics</h1>
-  <div class="alert aw"><span>⚠️</span><div><strong>Authorized use only.</strong> Unauthorized pentesting is a criminal offence.</div></div>
-  <table><tr><th>Rule</th><th>Detail</th></tr>
-    <tr><td>✍️ Written Auth</td><td>Always get written permission first</td></tr>
-    <tr><td>🏠 Scope</td><td>Only test within agreed scope</td></tr>
-    <tr><td>📝 Document</td><td>Keep logs of all activity</td></tr>
-    <tr><td>🔒 Data</td><td>Handle discovered data securely</td></tr>
+  <h3>Method 3 — Cloud Deploy</h3>
+  <p>Copy <span class="inline">config/cloud.conf.example</span> to <span class="inline">config/cloud.conf</span>, fill in your tokens, then run:</p>
+  <pre><code>./START.sh   # Detects CLOUD_PROVIDER and runs the matching deploy script</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+</section>
+
+<!-- ===== 04 DASHBOARD ===== -->
+<section id="dashboard">
+  <h2>04 — Dashboard UI</h2>
+  <p>Below is a live mockup of the dashboard as it appears at <span class="inline">http://localhost:3000</span>. Every panel is interactive in the real app.</p>
+
+  <!-- Full Dashboard Mockup -->
+  <div class="screen-wrap">
+    <div class="screen-titlebar">
+      <div class="dot dot-red"></div><div class="dot dot-yellow"></div><div class="dot dot-green"></div>
+      <div class="screen-url">http://localhost:3000</div>
+    </div>
+    <div class="screen-body">
+      <div class="dash">
+        <!-- Sidebar -->
+        <div class="dash-side">
+          <div class="dash-logo">
+            <div class="dash-logo-title">⚡ HERMES</div>
+            <div class="dash-logo-sub">Cybersecurity Control Center</div>
+          </div>
+          <div class="dash-stats">
+            <div class="dash-stat"><div class="dash-stat-num s-installed">3</div><div class="dash-stat-lbl">Installed</div></div>
+            <div class="dash-stat"><div class="dash-stat-num s-running">1</div><div class="dash-stat-lbl">Running</div></div>
+            <div class="dash-stat"><div class="dash-stat-num s-pending">10</div><div class="dash-stat-lbl">Pending</div></div>
+            <div class="dash-stat"><div class="dash-stat-num s-failed">1</div><div class="dash-stat-lbl">Failed</div></div>
+          </div>
+          <div class="dash-cats">
+            <div class="dash-cats-title">Categories</div>
+            <button class="cat-btn active">ALL (15)</button>
+            <button class="cat-btn">🤖 CORE</button>
+            <button class="cat-btn">🔍 RECON</button>
+            <button class="cat-btn">💥 EXPLOIT</button>
+            <button class="cat-btn">🌐 WEB</button>
+            <button class="cat-btn">📡 WIRELESS</button>
+            <button class="cat-btn">📊 MONITOR</button>
+            <button class="cat-btn">🧠 SKILLS</button>
+          </div>
+          <div class="dash-install-all">
+            <button class="btn-install-all">⬇ INSTALL ALL TOOLS</button>
+          </div>
+        </div>
+
+        <!-- Tool Grid -->
+        <div class="dash-main">
+          <div class="dash-toolbar">
+            <span class="dash-toolbar-title">Security Tool Panel</span>
+            <span style="font-size:11px;color:var(--muted)">15 Tools · 3 Active</span>
+          </div>
+          <div class="dash-tools-grid">
+
+            <div class="tool-card">
+              <div class="tool-header">
+                <div class="tool-icon" style="background:rgba(124,77,255,.2);">🤖</div>
+                <div><div class="tool-name">Hermes Agent</div><div style="font-size:10px;color:var(--muted)">CORE</div></div>
+              </div>
+              <div class="tool-desc">Self-improving AI security agent with persistent memory and 754 MITRE skills</div>
+              <div class="tool-status st-running">● RUNNING</div>
+              <div class="progress-bar"><div class="progress-fill" style="width:100%;background:var(--green)"></div></div>
+              <div class="tool-actions">
+                <button class="tool-btn btn-stop">■ STOP</button>
+                <button class="tool-btn" style="border-color:var(--muted);color:var(--muted)">↺ RESET</button>
+              </div>
+            </div>
+
+            <div class="tool-card">
+              <div class="tool-header">
+                <div class="tool-icon" style="background:rgba(79,195,247,.2);">🐳</div>
+                <div><div class="tool-name">Docker</div><div style="font-size:10px;color:var(--muted)">CORE</div></div>
+              </div>
+              <div class="tool-desc">Container runtime for isolated tool execution and sandboxed environments</div>
+              <div class="tool-status st-installed">✓ INSTALLED</div>
+              <div class="tool-actions">
+                <button class="tool-btn btn-start">▶ START</button>
+                <button class="tool-btn" style="border-color:var(--muted);color:var(--muted)">↺ RESET</button>
+              </div>
+            </div>
+
+            <div class="tool-card">
+              <div class="tool-header">
+                <div class="tool-icon" style="background:rgba(105,240,174,.2);">🌐</div>
+                <div><div class="tool-name">Nmap</div><div style="font-size:10px;color:var(--muted)">RECON</div></div>
+              </div>
+              <div class="tool-desc">Network scanner — host discovery, port scanning, OS &amp; service detection</div>
+              <div class="tool-status st-installed">✓ INSTALLED</div>
+              <div class="tool-actions">
+                <button class="tool-btn btn-start">▶ START</button>
+              </div>
+            </div>
+
+            <div class="tool-card">
+              <div class="tool-header">
+                <div class="tool-icon" style="background:rgba(255,82,82,.2);">💥</div>
+                <div><div class="tool-name">Metasploit</div><div style="font-size:10px;color:var(--muted)">EXPLOIT</div></div>
+              </div>
+              <div class="tool-desc">Advanced penetration testing framework with 2000+ exploit modules</div>
+              <div class="tool-status st-pending">○ PENDING</div>
+              <div class="progress-bar"><div class="progress-fill" style="width:0%"></div></div>
+              <div class="tool-actions">
+                <button class="tool-btn btn-install">⬇ INSTALL</button>
+              </div>
+            </div>
+
+            <div class="tool-card">
+              <div class="tool-header">
+                <div class="tool-icon" style="background:rgba(79,195,247,.15);">📡</div>
+                <div><div class="tool-name">Wireshark</div><div style="font-size:10px;color:var(--muted)">MONITOR</div></div>
+              </div>
+              <div class="tool-desc">Live packet capture and deep protocol analysis — see real-time network traffic below</div>
+              <div class="tool-status st-running">● RUNNING</div>
+              <div class="tool-actions">
+                <button class="tool-btn btn-stop">■ STOP</button>
+              </div>
+            </div>
+
+            <div class="tool-card">
+              <div class="tool-header">
+                <div class="tool-icon" style="background:rgba(255,145,0,.2);">🕷️</div>
+                <div><div class="tool-name">SQLMap</div><div style="font-size:10px;color:var(--muted)">WEB</div></div>
+              </div>
+              <div class="tool-desc">Automated SQL injection detection and database fingerprinting tool</div>
+              <div class="tool-status st-pending">○ PENDING</div>
+              <div class="tool-actions">
+                <button class="tool-btn btn-install">⬇ INSTALL</button>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Wireshark live feed -->
+          <div class="wireshark-panel">
+            <div class="ws-header">
+              <div class="ws-dot-live"></div>
+              <span class="ws-title">📡 WIRESHARK LIVE CAPTURE</span>
+              <span style="font-size:10px;color:var(--muted);margin-left:auto">Interface: eth0 · Packets: 1,842</span>
+            </div>
+            <div class="ws-packets" style="max-height:90px;overflow:hidden;">
+              <div class="wp wp-t">12:14:03.221</div><div class="wp wp-src">192.168.1.5</div><div class="wp wp-dst">8.8.8.8</div><div class="wp wp-p">DNS</div><div class="wp wp-info">Standard query A api.github.com</div>
+              <div class="wp wp-t">12:14:03.448</div><div class="wp wp-src">8.8.8.8</div><div class="wp wp-dst">192.168.1.5</div><div class="wp wp-p">DNS</div><div class="wp wp-info">Standard query response A 140.82.114.4</div>
+              <div class="wp wp-t">12:14:03.451</div><div class="wp wp-src">192.168.1.5</div><div class="wp wp-dst">140.82.114.4</div><div class="wp wp-p">TCP</div><div class="wp wp-info">443 → SYN [SYN] Seq=0 Win=64240</div>
+              <div class="wp wp-t">12:14:03.552</div><div class="wp wp-src">140.82.114.4</div><div class="wp wp-dst">192.168.1.5</div><div class="wp wp-p">TLS</div><div class="wp wp-info">Client Hello / Server Hello TLSv1.3</div>
+              <div class="wp wp-t">12:14:03.890</div><div class="wp wp-src">192.168.1.5</div><div class="wp wp-dst">192.168.1.1</div><div class="wp wp-p">ARP</div><div class="wp wp-info">Who has 192.168.1.1? Tell 192.168.1.5</div>
+            </div>
+          </div>
+
+          <!-- System log -->
+          <div class="log-panel">
+            <div class="log-line log-ok">[12:14:01] ✓ Hermes Agent started — loading skills...</div>
+            <div class="log-line log-info">[12:14:02] ℹ Wireshark attached to eth0 — capturing</div>
+            <div class="log-line log-ok">[12:14:03] ✓ Nmap v7.94 ready</div>
+            <div class="log-line log-warn">[12:14:04] ⚠ Metasploit not installed — click INSTALL</div>
+            <div class="log-line log-info">[12:14:05] ℹ Dashboard loaded 15 tools · 3 active</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Dashboard Sections Explained</h3>
+  <table>
+    <tr><th>Panel</th><th>Location</th><th>What it does</th></tr>
+    <tr><td>Stats Bar</td><td>Sidebar top</td><td>Live count of Installed / Running / Pending / Failed tools</td></tr>
+    <tr><td>Category Filter</td><td>Sidebar middle</td><td>Filter tools by CORE, RECON, EXPLOIT, WEB, WIRELESS, MONITOR, SKILLS</td></tr>
+    <tr><td>Install All</td><td>Sidebar bottom</td><td>Queues all pending installs 800ms apart to avoid conflicts</td></tr>
+    <tr><td>Tool Cards</td><td>Main grid</td><td>Each card shows install progress bar, status badge, and action buttons</td></tr>
+    <tr><td>Wireshark Feed</td><td>Below grid</td><td>Live packet stream — time, src, dst, protocol, info</td></tr>
+    <tr><td>System Log</td><td>Bottom strip</td><td>Auto-scrolling event log for all tool actions</td></tr>
   </table>
-  <table><tr><th>Country</th><th>Law</th></tr>
-    <tr><td>🇦🇺 Australia</td><td>Criminal Code Act 1995 — Part 10.7</td></tr>
-    <tr><td>🇺🇸 USA</td><td>Computer Fraud and Abuse Act (CFAA)</td></tr>
-    <tr><td>🇬🇧 UK</td><td>Computer Misuse Act 1990</td></tr>
-    <tr><td>🇮🇳 India</td><td>IT Act 2000 — Section 43, 66</td></tr>
+</section>
+
+<!-- ===== 05 USB PORTABLE ===== -->
+<section id="usb">
+  <h2>05 — USB Portable Mode</h2>
+  <p>The <span class="inline">START.sh</span> script makes the suite fully portable. Here's the boot flow:</p>
+
+  <div class="flow">
+    <div class="flow-step">
+      <div class="flow-step-title">🔌 Plug USB</div>
+      <div class="flow-step-detail">Mount USB on Linux/macOS/WSL2</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="flow-step-title">🖥️ Detect OS</div>
+      <div class="flow-step-detail">uname -s / /proc/version check</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="flow-step-title">📦 Check Node</div>
+      <div class="flow-step-detail">Auto-installs v18 if missing via nvm</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="flow-step-title">⚙️ Load Config</div>
+      <div class="flow-step-detail">source config/cloud.conf if exists</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="flow-step-title">🚀 Launch</div>
+      <div class="flow-step-detail">Cloud deploy OR local npm start</div>
+    </div>
+    <div class="flow-arrow">→</div>
+    <div class="flow-step">
+      <div class="flow-step-title">🌐 Browser</div>
+      <div class="flow-step-detail">Auto-opens localhost:3000</div>
+    </div>
+  </div>
+
+  <pre><code># Full START.sh usage
+./START.sh              # Auto mode — cloud if configured, local otherwise
+CLOUD_PROVIDER=vercel ./START.sh   # Force cloud deploy to Vercel</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+
+  <div class="alert alert-warn">
+    <strong>⚠ WSL2 Users</strong>
+    <p>The browser may not auto-open on WSL2. Manually navigate to <span class="inline">http://localhost:3000</span> in your Windows browser.</p>
+  </div>
+</section>
+
+<!-- ===== 06 CLOUD DEPLOY ===== -->
+<section id="cloud">
+  <h2>06 — Cloud Deploy</h2>
+  <p>Copy the config template and fill in your credentials — then START.sh handles everything else.</p>
+  <pre><code>cp config/cloud.conf.example config/cloud.conf
+nano config/cloud.conf   # Add your tokens</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+
+  <div class="deploy-grid">
+    <div class="deploy-card">
+      <h4>☁️ Vercel</h4>
+      <p>Instant global CDN. Best for public-facing dashboards.</p>
+      <code>CLOUD_PROVIDER=vercel<br>VERCEL_TOKEN=your_token_here</code>
+    </div>
+    <div class="deploy-card">
+      <h4>🌐 Netlify</h4>
+      <p>Free tier available. Easy custom domains.</p>
+      <code>CLOUD_PROVIDER=netlify<br>NETLIFY_AUTH_TOKEN=xxx<br>NETLIFY_SITE_ID=xxx</code>
+    </div>
+    <div class="deploy-card">
+      <h4>🖥️ AWS EC2 / VPS</h4>
+      <p>Full control. Best for private internal deployments.</p>
+      <code>CLOUD_PROVIDER=aws<br>VPS_HOST=ec2-xx.compute.amazonaws.com<br>VPS_USER=ubuntu<br>VPS_SSH_KEY_PATH=~/.ssh/key.pem</code>
+    </div>
+    <div class="deploy-card">
+      <h4>🌊 DigitalOcean</h4>
+      <p>Simple Droplets. Predictable pricing.</p>
+      <code>CLOUD_PROVIDER=digitalocean<br>VPS_HOST=your.droplet.ip<br>VPS_USER=root<br>VPS_SSH_KEY_PATH=~/.ssh/do_key</code>
+    </div>
+  </div>
+
+  <div class="alert alert-danger">
+    <strong>🔒 Security Warning</strong>
+    <p><code>config/cloud.conf</code> contains your API keys and SSH credentials. It is blocked by <code>.gitignore</code> and must NEVER be committed to GitHub.</p>
+  </div>
+</section>
+
+<!-- ===== 07 TOOLS ===== -->
+<section id="tools">
+  <h2>07 — Tool Reference</h2>
+  <div class="tool-ref-grid">
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🤖</span><div><div class="trc-name">Hermes Agent</div><div class="trc-cat">CORE</div></div></div>
+      <div class="trc-desc">Self-improving AI agent by Nous Research. Persistent memory, 754 MITRE ATT&amp;CK skills across 26 domains.</div>
+      <span class="trc-install">pip install hermes-agent</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🐳</span><div><div class="trc-name">Docker</div><div class="trc-cat">CORE</div></div></div>
+      <div class="trc-desc">Container runtime for sandboxed, reproducible tool execution environments.</div>
+      <span class="trc-install">apt install docker.io</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🌐</span><div><div class="trc-name">Nmap</div><div class="trc-cat">RECON</div></div></div>
+      <div class="trc-desc">Network scanner for host discovery, port scanning, OS detection, service versioning.</div>
+      <span class="trc-install">apt install nmap</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">📡</span><div><div class="trc-name">Wireshark / tshark</div><div class="trc-cat">MONITOR</div></div></div>
+      <div class="trc-desc">Live packet capture and protocol analysis. Dashboard shows real-time packet stream.</div>
+      <span class="trc-install">apt install wireshark tshark</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">💥</span><div><div class="trc-name">Metasploit</div><div class="trc-cat">EXPLOIT</div></div></div>
+      <div class="trc-desc">Industry-standard pentest framework with 2000+ exploit modules and payloads.</div>
+      <span class="trc-install">curl https://raw.githubusercontent.com/rapid7/metasploit-omnibus/master/config/templates/metasploit-framework-wrappers/msfupdate.erb > msfinstall &amp;&amp; chmod 755 msfinstall &amp;&amp; ./msfinstall</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🕷️</span><div><div class="trc-name">SQLMap</div><div class="trc-cat">WEB</div></div></div>
+      <div class="trc-desc">Automated SQL injection detection, exploitation, and database takeover.</div>
+      <span class="trc-install">apt install sqlmap</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🔎</span><div><div class="trc-name">Subfinder</div><div class="trc-cat">RECON</div></div></div>
+      <div class="trc-desc">Passive subdomain enumeration using multiple OSINT sources.</div>
+      <span class="trc-install">go install -v github.com/projectdiscovery/subfinder/v2/cmd/subfinder@latest</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🌍</span><div><div class="trc-name">WhatWeb</div><div class="trc-cat">RECON</div></div></div>
+      <div class="trc-desc">Web application fingerprinting — CMS, frameworks, server versions, plugins.</div>
+      <span class="trc-install">apt install whatweb</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🔑</span><div><div class="trc-name">Hydra</div><div class="trc-cat">EXPLOIT</div></div></div>
+      <div class="trc-desc">Network login brute-force supporting 50+ protocols: SSH, FTP, HTTP, RDP, etc.</div>
+      <span class="trc-install">apt install hydra</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🕵️</span><div><div class="trc-name">Burp Suite</div><div class="trc-cat">WEB</div></div></div>
+      <div class="trc-desc">Web application security testing platform — proxy, scanner, intruder.</div>
+      <span class="trc-install">Download from portswigger.net</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">📶</span><div><div class="trc-name">Aircrack-ng</div><div class="trc-cat">WIRELESS</div></div></div>
+      <div class="trc-desc">WiFi network security auditing — capture, crack WEP/WPA keys.</div>
+      <span class="trc-install">apt install aircrack-ng</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🔓</span><div><div class="trc-name">John the Ripper</div><div class="trc-cat">EXPLOIT</div></div></div>
+      <div class="trc-desc">Password cracker supporting 100+ hash types — offline attack on captured hashes.</div>
+      <span class="trc-install">apt install john</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🧠</span><div><div class="trc-name">Cyber Skills Pack</div><div class="trc-cat">SKILLS</div></div></div>
+      <div class="trc-desc">Hermes skill bundle — 400+ MITRE ATT&amp;CK techniques across all phases.</div>
+      <span class="trc-install">hermes install cyber-skills-pack</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">🌐</span><div><div class="trc-name">Web Pentest Skill</div><div class="trc-cat">SKILLS</div></div></div>
+      <div class="trc-desc">Specialised OWASP Top 10 skill set for Hermes — guided web pentest workflows.</div>
+      <span class="trc-install">hermes install web-pentest</span>
+    </div>
+    <div class="tool-ref-card">
+      <div class="trc-header"><span class="trc-icon">📋</span><div><div class="trc-name">Code Audit Skill</div><div class="trc-cat">SKILLS</div></div></div>
+      <div class="trc-desc">Source code review assistant — SAST, secure coding patterns, vulnerability patterns.</div>
+      <span class="trc-install">hermes install code-audit</span>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 08 WIRESHARK ===== -->
+<section id="wireshark">
+  <h2>08 — Wireshark Live Panel</h2>
+  <p>When Wireshark is installed and running, the dashboard shows a live packet stream below the tool grid. Here's what you're seeing:</p>
+
+  <!-- Wireshark detail mockup -->
+  <div class="screen-wrap">
+    <div class="screen-titlebar">
+      <div class="dot dot-red"></div><div class="dot dot-yellow"></div><div class="dot dot-green"></div>
+      <div class="screen-url">📡 Wireshark Panel — Interface: eth0</div>
+    </div>
+    <div class="screen-body" style="padding:0">
+      <div class="ws-header" style="border-top:none">
+        <div class="ws-dot-live"></div>
+        <span class="ws-title">LIVE PACKET CAPTURE</span>
+        <span style="font-size:10px;color:var(--muted);margin-left:12px">Packets: 3,241 · Rate: ~12/s</span>
+        <span style="font-size:10px;color:var(--green);margin-left:auto">● Capturing</span>
+      </div>
+      <div style="display:grid;grid-template-columns:120px 130px 130px 60px 1fr;font-size:11px;font-family:monospace;background:var(--bg3);border-bottom:1px solid var(--border)">
+        <div style="padding:6px 8px;color:var(--accent);font-weight:700;font-size:10px;text-transform:uppercase">Time</div>
+        <div style="padding:6px 8px;color:var(--accent);font-weight:700;font-size:10px;text-transform:uppercase">Source</div>
+        <div style="padding:6px 8px;color:var(--accent);font-weight:700;font-size:10px;text-transform:uppercase">Destination</div>
+        <div style="padding:6px 8px;color:var(--accent);font-weight:700;font-size:10px;text-transform:uppercase">Proto</div>
+        <div style="padding:6px 8px;color:var(--accent);font-weight:700;font-size:10px;text-transform:uppercase">Info</div>
+      </div>
+      <div style="font-family:monospace;font-size:11px;">
+        <div style="display:grid;grid-template-columns:120px 130px 130px 60px 1fr;border-bottom:1px solid rgba(26,40,64,.4);background:rgba(79,195,247,.04)">
+          <div style="padding:4px 8px;color:var(--muted)">12:15:01.112</div>
+          <div style="padding:4px 8px;color:var(--accent)">192.168.1.5</div>
+          <div style="padding:4px 8px;color:var(--yellow)">8.8.8.8</div>
+          <div style="padding:4px 8px;color:var(--orange)">DNS</div>
+          <div style="padding:4px 8px;color:var(--text)">Standard query A api.github.com</div>
+        </div>
+        <div style="display:grid;grid-template-columns:120px 130px 130px 60px 1fr;border-bottom:1px solid rgba(26,40,64,.4)">
+          <div style="padding:4px 8px;color:var(--muted)">12:15:01.334</div>
+          <div style="padding:4px 8px;color:var(--yellow)">8.8.8.8</div>
+          <div style="padding:4px 8px;color:var(--accent)">192.168.1.5</div>
+          <div style="padding:4px 8px;color:var(--orange)">DNS</div>
+          <div style="padding:4px 8px;color:var(--text)">Response A 140.82.114.4</div>
+        </div>
+        <div style="display:grid;grid-template-columns:120px 130px 130px 60px 1fr;border-bottom:1px solid rgba(26,40,64,.4);background:rgba(79,195,247,.04)">
+          <div style="padding:4px 8px;color:var(--muted)">12:15:01.335</div>
+          <div style="padding:4px 8px;color:var(--accent)">192.168.1.5</div>
+          <div style="padding:4px 8px;color:var(--yellow)">140.82.114.4</div>
+          <div style="padding:4px 8px;color:var(--orange)">TCP</div>
+          <div style="padding:4px 8px;color:var(--text)">SYN → :443 Seq=0 Win=64240 Len=0</div>
+        </div>
+        <div style="display:grid;grid-template-columns:120px 130px 130px 60px 1fr;border-bottom:1px solid rgba(26,40,64,.4)">
+          <div style="padding:4px 8px;color:var(--muted)">12:15:01.448</div>
+          <div style="padding:4px 8px;color:var(--yellow)">140.82.114.4</div>
+          <div style="padding:4px 8px;color:var(--accent)">192.168.1.5</div>
+          <div style="padding:4px 8px;color:var(--orange)">TLS</div>
+          <div style="padding:4px 8px;color:var(--text)">TLSv1.3 Client Hello + Server Hello</div>
+        </div>
+        <div style="display:grid;grid-template-columns:120px 130px 130px 60px 1fr;border-bottom:1px solid rgba(26,40,64,.4);background:rgba(79,195,247,.04)">
+          <div style="padding:4px 8px;color:var(--muted)">12:15:01.891</div>
+          <div style="padding:4px 8px;color:var(--accent)">192.168.1.5</div>
+          <div style="padding:4px 8px;color:var(--yellow)">224.0.0.251</div>
+          <div style="padding:4px 8px;color:var(--orange)">mDNS</div>
+          <div style="padding:4px 8px;color:var(--text)">Standard query PTR _services._dns-sd._udp.local</div>
+        </div>
+        <div style="display:grid;grid-template-columns:120px 130px 130px 60px 1fr">
+          <div style="padding:4px 8px;color:var(--muted)">12:15:02.001</div>
+          <div style="padding:4px 8px;color:var(--accent)">192.168.1.5</div>
+          <div style="padding:4px 8px;color:var(--yellow)">192.168.1.1</div>
+          <div style="padding:4px 8px;color:var(--orange)">ARP</div>
+          <div style="padding:4px 8px;color:var(--text)">Who has 192.168.1.1? Tell 192.168.1.5</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3>Column Guide</h3>
+  <table>
+    <tr><th>Column</th><th>Colour</th><th>Meaning</th></tr>
+    <tr><td>Time</td><td style="color:var(--muted)">Grey</td><td>Packet timestamp (HH:MM:SS.microseconds)</td></tr>
+    <tr><td>Source</td><td style="color:var(--accent)">Blue</td><td>Sending IP address or hostname</td></tr>
+    <tr><td>Destination</td><td style="color:var(--yellow)">Yellow</td><td>Receiving IP address or hostname</td></tr>
+    <tr><td>Protocol</td><td style="color:var(--orange)">Orange</td><td>Network protocol (DNS, TCP, TLS, ARP, etc.)</td></tr>
+    <tr><td>Info</td><td style="color:var(--text)">White</td><td>Packet summary — query type, flags, sequence numbers</td></tr>
   </table>
-  <p style="font-size:11px;color:var(--muted);margin-top:20px">MIT License · Hermes Agent by Nous Research · Dashboard by Claude · github.com/hksit/hermes-cyber-suite</p>
-</div>
+
+  <h3>Starting Wireshark</h3>
+  <pre><code># In the dashboard: click INSTALL on the Wireshark card, then START
+# Or manually from terminal:
+sudo tshark -i eth0 -T fields -e frame.time -e ip.src -e ip.dst -e _ws.col.Protocol -e _ws.col.Info</code><button class="copy-btn" onclick="copyCode(this)">Copy</button></pre>
+</section>
+
+<!-- ===== 09 HERMES SKILLS ===== -->
+<section id="skills">
+  <h2>09 — Hermes Agent Skills</h2>
+  <p>Hermes Agent ships with <strong>754 MITRE ATT&amp;CK skills</strong> across 26 security domains. Skills are loaded automatically on agent start.</p>
+
+  <table>
+    <tr><th>Domain</th><th>Example Skills</th><th>Skill Count</th></tr>
+    <tr><td>Reconnaissance</td><td>OSINT gathering, subdomain enum, port scanning</td><td>~45</td></tr>
+    <tr><td>Initial Access</td><td>Phishing, exploitation of public apps</td><td>~38</td></tr>
+    <tr><td>Execution</td><td>PowerShell, shell, scripting</td><td>~52</td></tr>
+    <tr><td>Persistence</td><td>Cron, registry, scheduled tasks</td><td>~41</td></tr>
+    <tr><td>Privilege Escalation</td><td>SUID abuse, kernel exploits, sudo misconfig</td><td>~39</td></tr>
+    <tr><td>Defense Evasion</td><td>Log clearing, obfuscation, timestamp manipulation</td><td>~67</td></tr>
+    <tr><td>Credential Access</td><td>Mimikatz, hash extraction, keylogging</td><td>~44</td></tr>
+    <tr><td>Lateral Movement</td><td>Pass-the-hash, RDP, SSH pivoting</td><td>~33</td></tr>
+    <tr><td>Exfiltration</td><td>DNS tunneling, HTTPS exfil, cloud storage</td><td>~28</td></tr>
+    <tr><td>Web App Testing</td><td>OWASP Top 10, XSS, SQLi, CSRF, SSRF</td><td>~82</td></tr>
+    <tr><td>+ 16 more domains</td><td>Command &amp; Control, Impact, Collection, etc.</td><td>~285</td></tr>
+  </table>
+
+  <div class="alert alert-success">
+    <strong>✓ Auto-loaded</strong>
+    <p>All 754 skills load when Hermes Agent starts. No manual configuration needed. Skills update automatically as the agent improves.</p>
+  </div>
+</section>
+
+<!-- ===== 10 FILE STRUCTURE ===== -->
+<section id="files">
+  <h2>10 — File Structure</h2>
+  <div class="tree">
+    <div><span class="dir">hermes-cyber-suite/</span></div>
+    <div>&nbsp;&nbsp;├── <span class="file">README.md</span> <span class="comment">← Full project docs with badges</span></div>
+    <div>&nbsp;&nbsp;├── <span class="file">START.sh</span> <span class="comment">← USB/cloud launcher (chmod +x first)</span></div>
+    <div>&nbsp;&nbsp;├── <span class="file">.gitignore</span> <span class="comment">← Keeps secrets out of GitHub</span></div>
+    <div>&nbsp;&nbsp;├── <span class="dir">config/</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="file">cloud.conf.example</span> <span class="comment">← Config template (safe to commit)</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="secret">cloud.conf</span> <span class="comment">← ⛔ YOUR REAL KEYS — never commit!</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="file">.gitignore</span> <span class="comment">← Extra protection for config/</span></div>
+    <div>&nbsp;&nbsp;├── <span class="dir">dashboard/</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="file">package.json</span> <span class="comment">← React 18.2.0 dependencies</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="dir">public/</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="file">index.html</span> <span class="comment">← HTML shell (title, background)</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="dir">src/</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;├── <span class="file">index.js</span> <span class="comment">← React entry point</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── <span class="file">App.js</span> <span class="comment">← Main dashboard (edit this to add tools)</span></div>
+    <div>&nbsp;&nbsp;├── <span class="dir">cloud-connectors/</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="file">deploy-vercel.sh</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="file">deploy-netlify.sh</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;├── <span class="file">deploy-aws.sh</span></div>
+    <div>&nbsp;&nbsp;│&nbsp;&nbsp;&nbsp;└── <span class="file">deploy-digitalocean.sh</span></div>
+    <div>&nbsp;&nbsp;└── <span class="dir">docs/</span></div>
+    <div>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;└── <span class="file">manual.html</span> <span class="comment">← This file</span></div>
+  </div>
+</section>
+
+<!-- ===== 11 LEGAL ===== -->
+<section id="legal">
+  <h2>11 — Legal &amp; Ethics</h2>
+  <div class="legal-box">
+    <h3 style="color:var(--red);margin-bottom:12px">⚖️ Authorised Use Only</h3>
+    <p><strong>Always test only on systems you own or have written authorisation to test. Unauthorised pentesting is illegal in most jurisdictions.</strong></p>
+    <p>This suite is provided under the MIT Licence for:</p>
+    <ul>
+      <li>Security research on systems you own or control</li>
+      <li>Authorised penetration testing engagements with written permission</li>
+      <li>Educational and training purposes in controlled lab environments</li>
+      <li>CTF (Capture the Flag) competitions</li>
+    </ul>
+    <p style="margin-top:12px">The authors accept no responsibility for misuse of this software. Users are solely responsible for ensuring their use complies with applicable laws.</p>
+  </div>
+  <div class="alert alert-info" style="margin-top:16px">
+    <strong>📄 Licence</strong>
+    <p>Hermes Agent is MIT Licensed by Nous Research. This suite is MIT Licensed. See <a href="https://github.com/hksit/hermes-cyber-suite/blob/main/README.md" style="color:var(--accent)">README.md</a> for full terms.</p>
+  </div>
+</section>
 
 </main>
-</div>
+
 <script>
-function show(id){
-  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
-  document.querySelectorAll('.nav-i').forEach(n=>n.classList.remove('active'));
-  document.getElementById('page-'+id).classList.add('active');
-  document.querySelectorAll('.nav-i').forEach(n=>{if(n.getAttribute('onclick')==="show('"+id+"')")n.classList.add('active');});
-}
-function copy(btn){
-  const code=btn.closest('.cb').querySelector('pre').innerText;
-  navigator.clipboard.writeText(code).then(()=>{btn.textContent='Copied!';btn.style.color='#00ff88';setTimeout(()=>{btn.textContent='Copy';btn.style.color='';},2000);});
+// Active nav on scroll
+const sections = document.querySelectorAll('section');
+const navLinks = document.querySelectorAll('nav a');
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      navLinks.forEach(l => l.classList.remove('active'));
+      const link = document.querySelector(`nav a[href="#${e.target.id}"]`);
+      if (link) link.classList.add('active');
+    }
+  });
+}, { threshold: 0.3 });
+sections.forEach(s => observer.observe(s));
+
+// Copy buttons
+function copyCode(btn) {
+  const pre = btn.closest('pre');
+  const code = pre.querySelector('code').textContent;
+  navigator.clipboard.writeText(code).then(() => {
+    btn.textContent = 'Copied!';
+    btn.classList.add('copied');
+    setTimeout(() => { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, 2000);
+  });
 }
 </script>
 </body>
