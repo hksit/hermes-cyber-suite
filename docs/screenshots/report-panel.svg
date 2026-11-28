@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="600" viewBox="0 0 1200 600">
+  <rect width="1200" height="600" fill="#080b14"/>
+  <!-- Report panel header -->
+  <rect width="1200" height="60" fill="#090d18" stroke="#7c4dff" stroke-width="2"/>
+  <text x="24" y="28" font-size="15" fill="#b39ddb" font-family="monospace" font-weight="bold" letter-spacing="2">📋 PENTEST REPORT GENERATOR</text>
+  <text x="24" y="46" font-size="10" fill="#445566" font-family="monospace">Fill engagement details and findings — download a professional HTML report</text>
+  <rect x="1050" y="14" width="140" height="32" rx="6" fill="url(#rptGrad)"/>
+  <defs>
+    <linearGradient id="rptGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#7c4dff"/>
+      <stop offset="100%" style="stop-color:#b39ddb"/>
+    </linearGradient>
+  </defs>
+  <text x="1120" y="34" font-size="11" fill="white" font-family="monospace" font-weight="bold" text-anchor="middle">⬇ DOWNLOAD REPORT</text>
+  <!-- Engagement details box -->
+  <rect x="12" y="72" width="580" height="180" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="24" y="92" font-size="10" fill="#b39ddb" font-family="monospace" letter-spacing="2">ENGAGEMENT DETAILS</text>
+  <!-- Fields row 1 -->
+  <text x="24" y="112" font-size="8" fill="#445566" font-family="monospace">TARGET / URL</text>
+  <rect x="24" y="116" width="160" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="34" y="131" font-size="11" fill="#4fc3f7" font-family="monospace">192.168.1.0/24</text>
+  <text x="200" y="112" font-size="8" fill="#445566" font-family="monospace">CLIENT NAME</text>
+  <rect x="200" y="116" width="160" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="210" y="131" font-size="11" fill="#c8d8e8" font-family="monospace">Internal Test</text>
+  <text x="376" y="112" font-size="8" fill="#445566" font-family="monospace">START DATE</text>
+  <rect x="376" y="116" width="100" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="386" y="131" font-size="11" fill="#c8d8e8" font-family="monospace">2026-11-28</text>
+  <text x="490" y="112" font-size="8" fill="#445566" font-family="monospace">END DATE</text>
+  <rect x="490" y="116" width="88" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="500" y="131" font-size="11" fill="#c8d8e8" font-family="monospace">2026-11-28</text>
+  <!-- Fields row 2 -->
+  <text x="24" y="156" font-size="8" fill="#445566" font-family="monospace">SCOPE</text>
+  <rect x="24" y="160" width="260" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="34" y="175" font-size="11" fill="#c8d8e8" font-family="monospace">192.168.1.0/24, localhost</text>
+  <text x="300" y="156" font-size="8" fill="#445566" font-family="monospace">AUTHORIZATION</text>
+  <rect x="300" y="160" width="278" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="310" y="175" font-size="11" fill="#c8d8e8" font-family="monospace">Written auth on file</text>
+  <!-- Risk badge -->
+  <rect x="24" y="200" width="120" height="40" rx="8" fill="rgba(255,82,82,.12)" stroke="#ff5252" stroke-width="1"/>
+  <text x="84" y="218" font-size="9" fill="#ff5252" font-family="monospace" text-anchor="middle">RISK RATING</text>
+  <text x="84" y="234" font-size="16" fill="#ff5252" font-family="monospace" font-weight="bold" text-anchor="middle">HIGH</text>
+  <rect x="160" y="200" width="60" height="40" rx="8" fill="rgba(255,23,68,.1)" stroke="#ff1744" stroke-width="1"/>
+  <text x="190" y="218" font-size="9" fill="#ff1744" font-family="monospace" text-anchor="middle">CRIT</text>
+  <text x="190" y="234" font-size="20" fill="#ff1744" font-family="monospace" font-weight="bold" text-anchor="middle">1</text>
+  <rect x="230" y="200" width="60" height="40" rx="8" fill="rgba(255,82,82,.1)"/>
+  <text x="260" y="218" font-size="9" fill="#ff5252" font-family="monospace" text-anchor="middle">HIGH</text>
+  <text x="260" y="234" font-size="20" fill="#ff5252" font-family="monospace" font-weight="bold" text-anchor="middle">3</text>
+  <rect x="300" y="200" width="60" height="40" rx="8" fill="rgba(255,215,64,.08)"/>
+  <text x="330" y="218" font-size="9" fill="#ffd740" font-family="monospace" text-anchor="middle">MED</text>
+  <text x="330" y="234" font-size="20" fill="#ffd740" font-family="monospace" font-weight="bold" text-anchor="middle">2</text>
+  <rect x="370" y="200" width="60" height="40" rx="8" fill="rgba(105,240,174,.08)"/>
+  <text x="400" y="218" font-size="9" fill="#69f0ae" font-family="monospace" text-anchor="middle">LOW</text>
+  <text x="400" y="234" font-size="20" fill="#69f0ae" font-family="monospace" font-weight="bold" text-anchor="middle">1</text>
+  <!-- Findings list -->
+  <rect x="606" y="72" width="582" height="180" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="618" y="92" font-size="10" fill="#b39ddb" font-family="monospace" letter-spacing="2">FINDINGS (7)</text>
+  <!-- Finding rows -->
+  <rect x="618" y="100" width="558" height="24" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <rect x="626" y="106" width="58" height="12" rx="6" fill="rgba(255,23,68,.15)"/>
+  <text x="655" y="116" font-size="8" fill="#ff1744" font-family="monospace" font-weight="bold" text-anchor="middle">CRITICAL</text>
+  <text x="694" y="116" font-size="10" fill="#c8d8e8" font-family="monospace">Remote Code Execution via SQLi — /api/login</text>
+  <text x="1130" y="116" font-size="10" fill="#ff4466" font-family="monospace" text-anchor="middle">✕</text>
+
+  <rect x="618" y="128" width="558" height="24" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <rect x="626" y="134" width="40" height="12" rx="6" fill="rgba(255,82,82,.15)"/>
+  <text x="646" y="144" font-size="8" fill="#ff5252" font-family="monospace" font-weight="bold" text-anchor="middle">HIGH</text>
+  <text x="694" y="144" font-size="10" fill="#c8d8e8" font-family="monospace">SSH Password Auth Enabled on Port 22</text>
+  <text x="1130" y="144" font-size="10" fill="#ff4466" font-family="monospace" text-anchor="middle">✕</text>
+
+  <rect x="618" y="156" width="558" height="24" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <rect x="626" y="162" width="40" height="12" rx="6" fill="rgba(255,82,82,.15)"/>
+  <text x="646" y="172" font-size="8" fill="#ff5252" font-family="monospace" font-weight="bold" text-anchor="middle">HIGH</text>
+  <text x="694" y="172" font-size="10" fill="#c8d8e8" font-family="monospace">Reflected XSS in Search Parameter</text>
+  <text x="1130" y="172" font-size="10" fill="#ff4466" font-family="monospace" text-anchor="middle">✕</text>
+
+  <rect x="618" y="184" width="558" height="24" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <rect x="626" y="190" width="50" height="12" rx="6" fill="rgba(255,215,64,.1)"/>
+  <text x="651" y="200" font-size="8" fill="#ffd740" font-family="monospace" font-weight="bold" text-anchor="middle">MEDIUM</text>
+  <text x="694" y="200" font-size="10" fill="#c8d8e8" font-family="monospace">Missing HSTS Header on HTTPS Endpoint</text>
+  <text x="1130" y="200" font-size="10" fill="#ff4466" font-family="monospace" text-anchor="middle">✕</text>
+
+  <rect x="618" y="212" width="558" height="24" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <rect x="626" y="218" width="34" height="12" rx="6" fill="rgba(105,240,174,.1)"/>
+  <text x="643" y="228" font-size="8" fill="#69f0ae" font-family="monospace" font-weight="bold" text-anchor="middle">LOW</text>
+  <text x="694" y="228" font-size="10" fill="#c8d8e8" font-family="monospace">Open Port 8080 — Dev Server Exposed</text>
+  <text x="1130" y="228" font-size="10" fill="#ff4466" font-family="monospace" text-anchor="middle">✕</text>
+
+  <!-- Add finding form -->
+  <rect x="12" y="264" width="1176" height="200" rx="8" fill="#0d1525" stroke="#7c4dff40" stroke-width="1"/>
+  <text x="24" y="284" font-size="10" fill="#b39ddb" font-family="monospace" letter-spacing="2">ADD FINDING</text>
+  <!-- Form fields -->
+  <text x="24" y="304" font-size="8" fill="#445566" font-family="monospace">TITLE (REQUIRED)</text>
+  <rect x="24" y="308" width="300" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="34" y="323" font-size="11" fill="#5a7a9a" font-family="monospace">e.g. Open port 443 TLS mismatch</text>
+  <text x="340" y="304" font-size="8" fill="#445566" font-family="monospace">SEVERITY</text>
+  <rect x="340" y="308" width="100" height="22" rx="4" fill="#0a0f1e" stroke="#ff5252" stroke-width="1"/>
+  <text x="390" y="323" font-size="11" fill="#ff5252" font-family="monospace" text-anchor="middle">HIGH ▾</text>
+  <text x="456" y="304" font-size="8" fill="#445566" font-family="monospace">TOOL</text>
+  <rect x="456" y="308" width="120" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="466" y="323" font-size="11" fill="#c8d8e8" font-family="monospace">Nmap</text>
+  <text x="592" y="304" font-size="8" fill="#445566" font-family="monospace">CVSS</text>
+  <rect x="592" y="308" width="80" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="602" y="323" font-size="11" fill="#c8d8e8" font-family="monospace">7.5</text>
+  <text x="688" y="304" font-size="8" fill="#445566" font-family="monospace">CVE</text>
+  <rect x="688" y="308" width="140" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="698" y="323" font-size="11" fill="#c8d8e8" font-family="monospace">CVE-2024-XXXX</text>
+  <text x="844" y="304" font-size="8" fill="#445566" font-family="monospace">MITRE ATT&amp;CK</text>
+  <rect x="844" y="308" width="200" height="22" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="854" y="323" font-size="11" fill="#c8d8e8" font-family="monospace">T1190 — Exploit Public App</text>
+  <!-- Description -->
+  <text x="24" y="348" font-size="8" fill="#445566" font-family="monospace">DESCRIPTION</text>
+  <rect x="24" y="352" width="560" height="40" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="34" y="370" font-size="10" fill="#5a7a9a" font-family="monospace">Describe the vulnerability, impact and affected component...</text>
+  <!-- Evidence -->
+  <text x="600" y="348" font-size="8" fill="#445566" font-family="monospace">EVIDENCE / PROOF OF CONCEPT</text>
+  <rect x="600" y="352" width="588" height="40" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="610" y="370" font-size="10" fill="#4fc3f7" font-family="monospace">$ nmap -sV -p 22 192.168.1.5</text>
+  <text x="610" y="384" font-size="10" fill="#69f0ae" font-family="monospace">22/tcp open  ssh  OpenSSH 7.4 (protocol 2.0)</text>
+  <!-- Recommendation -->
+  <text x="24" y="406" font-size="8" fill="#445566" font-family="monospace">RECOMMENDATION</text>
+  <rect x="24" y="410" width="560" height="30" rx="4" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <text x="34" y="430" font-size="10" fill="#5a7a9a" font-family="monospace">Actionable remediation steps...</text>
+  <!-- Add button -->
+  <rect x="24" y="450" width="120" height="28" rx="6" fill="rgba(124,77,255,.2)" stroke="#7c4dff" stroke-width="1"/>
+  <text x="84" y="468" font-size="11" fill="#b39ddb" font-family="monospace" font-weight="bold" text-anchor="middle">+ ADD FINDING</text>
+  <!-- Preview of downloaded report -->
+  <rect x="660" y="450" width="528" height="28" rx="6" fill="rgba(0,255,136,.06)" stroke="#1a2840" stroke-width="1"/>
+  <text x="680" y="468" font-size="10" fill="#445566" font-family="monospace">📄 Report will save as:  pentest-report-192.168.1.0-2026-11-28.html</text>
+</svg>

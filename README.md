@@ -8,6 +8,19 @@
 
 ---
 
+## 📸 Screenshots
+
+### Main Dashboard — 15 Security Tools at a Glance
+![Hermes Cyber Suite Dashboard](docs/screenshots/dashboard.svg)
+
+### Pentest Report Generator
+![Report Generator Panel](docs/screenshots/report-panel.svg)
+
+### Professional HTML Report Output
+![Report Output](docs/screenshots/report-output.svg)
+
+---
+
 ## ✨ Features
 
 - 🧠 **Hermes Agent** — self-improving AI agent with persistent memory across sessions

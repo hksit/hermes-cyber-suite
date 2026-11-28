@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+  <rect width="1200" height="700" fill="#080b14"/>
+  <!-- Header bar -->
+  <rect width="1200" height="52" fill="#090d18"/>
+  <rect y="52" width="1200" height="1" fill="#1a2840"/>
+  <!-- Logo -->
+  <rect x="16" y="10" width="32" height="32" rx="6" fill="url(#grad1)"/>
+  <defs>
+    <linearGradient id="grad1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#00ff88"/>
+      <stop offset="100%" style="stop-color:#00cfff"/>
+    </linearGradient>
+    <linearGradient id="progGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#4fc3f7"/>
+      <stop offset="100%" style="stop-color:#7c4dff"/>
+    </linearGradient>
+  </defs>
+  <text x="27" y="31" font-size="16" fill="white" text-anchor="middle">⚡</text>
+  <text x="58" y="26" font-size="13" fill="#00ff88" font-family="monospace" font-weight="bold" letter-spacing="3">HERMES AGENT</text>
+  <text x="58" y="40" font-size="9" fill="#334455" font-family="monospace" letter-spacing="3">CYBERSECURITY CONTROL CENTER</text>
+  <!-- Stats -->
+  <text x="750" y="22" font-size="20" fill="#00ff88" font-family="monospace" font-weight="bold" text-anchor="middle">3</text>
+  <text x="750" y="36" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">INSTALLED</text>
+  <text x="820" y="22" font-size="20" fill="#ffaa00" font-family="monospace" font-weight="bold" text-anchor="middle">10</text>
+  <text x="820" y="36" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">PENDING</text>
+  <text x="890" y="22" font-size="20" fill="#00cfff" font-family="monospace" font-weight="bold" text-anchor="middle">1</text>
+  <text x="890" y="36" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">RUNNING</text>
+  <text x="960" y="22" font-size="20" fill="#ff4466" font-family="monospace" font-weight="bold" text-anchor="middle">1</text>
+  <text x="960" y="36" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">FAILED</text>
+  <!-- Buttons -->
+  <rect x="1010" y="12" width="80" height="28" rx="4" fill="#001520" stroke="#00cfff" stroke-width="1"/>
+  <text x="1050" y="30" font-size="10" fill="#00cfff" font-family="monospace" text-anchor="middle">📡 WIRESHARK</text>
+  <rect x="1100" y="12" width="80" height="28" rx="4" fill="#00ff88"/>
+  <text x="1140" y="30" font-size="10" fill="#001a0a" font-family="monospace" font-weight="bold" text-anchor="middle">⚡ INSTALL ALL</text>
+  <!-- Cat bar -->
+  <rect y="53" width="1200" height="36" fill="#090d18"/>
+  <rect y="89" width="1200" height="1" fill="#1a2840"/>
+  <rect x="12" y="61" width="40" height="20" rx="10" fill="#001520" stroke="#00cfff" stroke-width="1"/>
+  <text x="32" y="75" font-size="9" fill="#00cfff" font-family="monospace" text-anchor="middle">ALL</text>
+  <rect x="60" y="61" width="48" height="20" rx="10" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="84" y="75" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">CORE</text>
+  <rect x="116" y="61" width="54" height="20" rx="10" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="143" y="75" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">RECON</text>
+  <rect x="178" y="61" width="60" height="20" rx="10" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="208" y="75" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">EXPLOIT</text>
+  <rect x="246" y="61" width="40" height="20" rx="10" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="266" y="75" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">WEB</text>
+  <rect x="294" y="61" width="68" height="20" rx="10" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="328" y="75" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">WIRELESS</text>
+  <rect x="370" y="61" width="62" height="20" rx="10" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="401" y="75" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">MONITOR</text>
+  <rect x="440" y="61" width="52" height="20" rx="10" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="466" y="75" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">SKILLS</text>
+  <!-- Tool grid - 3x2 -->
+  <!-- Card 1: Hermes Agent RUNNING -->
+  <rect x="12" y="100" width="384" height="130" rx="6" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <rect x="20" y="110" width="32" height="32" rx="6" fill="rgba(0,255,136,.15)"/>
+  <text x="36" y="131" font-size="16" text-anchor="middle">🧠</text>
+  <text x="62" y="123" font-size="13" fill="#c8d8e8" font-family="monospace" font-weight="bold">Hermes Agent</text>
+  <text x="62" y="137" font-size="9" fill="#445566" font-family="monospace">CORE</text>
+  <text x="20" y="158" font-size="10" fill="#5a7a9a" font-family="monospace">Self-improving AI agent · 754 MITRE ATT&amp;CK skills</text>
+  <rect x="20" y="168" width="68" height="16" rx="8" fill="rgba(0,207,255,.12)"/>
+  <text x="54" y="179" font-size="9" fill="#00cfff" font-family="monospace" font-weight="bold" text-anchor="middle">● RUNNING</text>
+  <rect x="20" y="190" width="376" height="3" rx="2" fill="#1a2840"/>
+  <rect x="20" y="190" width="376" height="3" rx="2" fill="#00ff88"/>
+  <rect x="20" y="200" width="80" height="20" rx="4" fill="rgba(255,68,102,.1)" stroke="#ff4466" stroke-width="1"/>
+  <text x="60" y="214" font-size="9" fill="#ff4466" font-family="monospace" text-anchor="middle">■ STOP</text>
+  <!-- Card 2: Docker INSTALLED -->
+  <rect x="408" y="100" width="384" height="130" rx="6" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <rect x="416" y="110" width="32" height="32" rx="6" fill="rgba(0,207,255,.15)"/>
+  <text x="432" y="131" font-size="16" text-anchor="middle">🐳</text>
+  <text x="458" y="123" font-size="13" fill="#c8d8e8" font-family="monospace" font-weight="bold">Docker</text>
+  <text x="458" y="137" font-size="9" fill="#445566" font-family="monospace">CORE</text>
+  <text x="416" y="158" font-size="10" fill="#5a7a9a" font-family="monospace">Container runtime for sandboxed execution</text>
+  <rect x="416" y="168" width="80" height="16" rx="8" fill="rgba(0,255,136,.12)"/>
+  <text x="456" y="179" font-size="9" fill="#00ff88" font-family="monospace" font-weight="bold" text-anchor="middle">✓ INSTALLED</text>
+  <rect x="416" y="200" width="80" height="20" rx="4" fill="rgba(0,207,255,.1)" stroke="#00cfff" stroke-width="1"/>
+  <text x="456" y="214" font-size="9" fill="#00cfff" font-family="monospace" text-anchor="middle">▶ START</text>
+  <!-- Card 3: Nmap INSTALLED -->
+  <rect x="804" y="100" width="384" height="130" rx="6" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <rect x="812" y="110" width="32" height="32" rx="6" fill="rgba(0,207,255,.15)"/>
+  <text x="828" y="131" font-size="16" text-anchor="middle">🔍</text>
+  <text x="854" y="123" font-size="13" fill="#c8d8e8" font-family="monospace" font-weight="bold">Nmap</text>
+  <text x="854" y="137" font-size="9" fill="#445566" font-family="monospace">RECON</text>
+  <text x="812" y="158" font-size="10" fill="#5a7a9a" font-family="monospace">Network scanner &amp; port mapper</text>
+  <rect x="812" y="168" width="80" height="16" rx="8" fill="rgba(0,255,136,.12)"/>
+  <text x="852" y="179" font-size="9" fill="#00ff88" font-family="monospace" font-weight="bold" text-anchor="middle">✓ INSTALLED</text>
+  <rect x="812" y="200" width="80" height="20" rx="4" fill="rgba(0,207,255,.1)" stroke="#00cfff" stroke-width="1"/>
+  <text x="852" y="214" font-size="9" fill="#00cfff" font-family="monospace" text-anchor="middle">▶ START</text>
+  <!-- Card 4: Metasploit INSTALLING -->
+  <rect x="12" y="242" width="384" height="130" rx="6" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <rect x="20" y="252" width="32" height="32" rx="6" fill="rgba(255,68,102,.15)"/>
+  <text x="36" y="273" font-size="16" text-anchor="middle">💣</text>
+  <text x="62" y="265" font-size="13" fill="#c8d8e8" font-family="monospace" font-weight="bold">Metasploit</text>
+  <text x="62" y="279" font-size="9" fill="#445566" font-family="monospace">EXPLOIT</text>
+  <text x="20" y="300" font-size="10" fill="#5a7a9a" font-family="monospace">Full exploitation framework · 2000+ modules</text>
+  <rect x="20" y="310" width="80" height="16" rx="8" fill="rgba(255,170,0,.12)"/>
+  <text x="60" y="321" font-size="9" fill="#ffaa00" font-family="monospace" font-weight="bold" text-anchor="middle">↓ INSTALLING</text>
+  <rect x="20" y="332" width="376" height="4" rx="2" fill="#1a2840"/>
+  <rect x="20" y="332" width="240" height="4" rx="2" fill="url(#progGrad)"/>
+  <text x="250" y="344" font-size="9" fill="#445566" font-family="monospace">64%</text>
+  <!-- Card 5: SQLMap PENDING -->
+  <rect x="408" y="242" width="384" height="130" rx="6" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <rect x="416" y="252" width="32" height="32" rx="6" fill="rgba(255,68,102,.15)"/>
+  <text x="432" y="273" font-size="16" text-anchor="middle">🗄️</text>
+  <text x="458" y="265" font-size="13" fill="#c8d8e8" font-family="monospace" font-weight="bold">SQLMap</text>
+  <text x="458" y="279" font-size="9" fill="#445566" font-family="monospace">EXPLOIT</text>
+  <text x="416" y="300" font-size="10" fill="#5a7a9a" font-family="monospace">Automated SQL injection detection</text>
+  <rect x="416" y="310" width="60" height="16" rx="8" fill="rgba(68,85,102,.2)"/>
+  <text x="446" y="321" font-size="9" fill="#445566" font-family="monospace" text-anchor="middle">○ PENDING</text>
+  <rect x="416" y="342" width="80" height="20" rx="4" fill="rgba(0,207,255,.1)" stroke="#00cfff" stroke-width="1"/>
+  <text x="456" y="356" font-size="9" fill="#00cfff" font-family="monospace" text-anchor="middle">⬇ INSTALL</text>
+  <!-- Card 6: Wireshark RUNNING -->
+  <rect x="804" y="242" width="384" height="130" rx="6" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <rect x="812" y="252" width="32" height="32" rx="6" fill="rgba(187,136,255,.15)"/>
+  <text x="828" y="273" font-size="16" text-anchor="middle">📡</text>
+  <text x="854" y="265" font-size="13" fill="#c8d8e8" font-family="monospace" font-weight="bold">Wireshark</text>
+  <text x="854" y="279" font-size="9" fill="#445566" font-family="monospace">MONITOR</text>
+  <text x="812" y="300" font-size="10" fill="#5a7a9a" font-family="monospace">Live packet capture &amp; protocol analysis</text>
+  <rect x="812" y="310" width="68" height="16" rx="8" fill="rgba(0,207,255,.12)"/>
+  <text x="846" y="321" font-size="9" fill="#00cfff" font-family="monospace" font-weight="bold" text-anchor="middle">● RUNNING</text>
+  <rect x="812" y="342" width="80" height="20" rx="4" fill="rgba(255,68,102,.1)" stroke="#ff4466" stroke-width="1"/>
+  <text x="852" y="356" font-size="9" fill="#ff4466" font-family="monospace" text-anchor="middle">■ STOP</text>
+  <!-- Wireshark live panel -->
+  <rect x="12" y="384" width="1176" height="140" rx="6" fill="#090d18" stroke="#1a2840" stroke-width="1"/>
+  <rect x="12" y="384" width="1176" height="30" rx="6" fill="#0a0e1a"/>
+  <circle cx="30" cy="399" r="5" fill="#ff4466">
+    <animate attributeName="opacity" values="1;0.3;1" dur="1.2s" repeatCount="indefinite"/>
+  </circle>
+  <text x="44" y="403" font-size="11" fill="#00cfff" font-family="monospace" font-weight="bold">📡 WIRESHARK LIVE CAPTURE</text>
+  <text x="900" y="403" font-size="10" fill="#445566" font-family="monospace">Interface: eth0 · Packets: 2,841 · Rate: ~12/s</text>
+  <!-- Packet rows -->
+  <text x="20" y="428" font-size="10" fill="#445566" font-family="monospace">12:14:03.221</text>
+  <text x="140" y="428" font-size="10" fill="#4fc3f7" font-family="monospace">192.168.1.5</text>
+  <text x="280" y="428" font-size="10" fill="#ffd740" font-family="monospace">8.8.8.8</text>
+  <text x="400" y="428" font-size="10" fill="#ff9100" font-family="monospace">DNS</text>
+  <text x="460" y="428" font-size="10" fill="#c8d8e8" font-family="monospace">Standard query A api.github.com</text>
+  <text x="20" y="444" font-size="10" fill="#445566" font-family="monospace">12:14:03.448</text>
+  <text x="140" y="444" font-size="10" fill="#ffd740" font-family="monospace">8.8.8.8</text>
+  <text x="280" y="444" font-size="10" fill="#4fc3f7" font-family="monospace">192.168.1.5</text>
+  <text x="400" y="444" font-size="10" fill="#ff9100" font-family="monospace">DNS</text>
+  <text x="460" y="444" font-size="10" fill="#c8d8e8" font-family="monospace">Standard query response A 140.82.114.4</text>
+  <text x="20" y="460" font-size="10" fill="#445566" font-family="monospace">12:14:03.451</text>
+  <text x="140" y="460" font-size="10" fill="#4fc3f7" font-family="monospace">192.168.1.5</text>
+  <text x="280" y="460" font-size="10" fill="#ffd740" font-family="monospace">140.82.114.4</text>
+  <text x="400" y="460" font-size="10" fill="#ff9100" font-family="monospace">TCP</text>
+  <text x="460" y="460" font-size="10" fill="#c8d8e8" font-family="monospace">443 → SYN [SYN] Seq=0 Win=64240 Len=0</text>
+  <text x="20" y="476" font-size="10" fill="#445566" font-family="monospace">12:14:03.552</text>
+  <text x="140" y="476" font-size="10" fill="#ffd740" font-family="monospace">140.82.114.4</text>
+  <text x="280" y="476" font-size="10" fill="#4fc3f7" font-family="monospace">192.168.1.5</text>
+  <text x="400" y="476" font-size="10" fill="#ff9100" font-family="monospace">TLS</text>
+  <text x="460" y="476" font-size="10" fill="#c8d8e8" font-family="monospace">TLSv1.3 Client Hello + Server Hello</text>
+  <text x="20" y="492" font-size="10" fill="#ff4466" font-family="monospace">12:14:03.890</text>
+  <text x="140" y="492" font-size="10" fill="#4fc3f7" font-family="monospace">192.168.1.5</text>
+  <text x="280" y="492" font-size="10" fill="#ffd740" font-family="monospace">224.0.0.251</text>
+  <text x="400" y="492" font-size="10" fill="#ff4466" font-family="monospace">⚠ ARP</text>
+  <text x="460" y="492" font-size="10" fill="#ff4466" font-family="monospace">Who has 192.168.1.1? Tell 192.168.1.5</text>
+  <!-- System log -->
+  <rect x="12" y="536" width="1176" height="130" rx="6" fill="#0a0f1e" stroke="#1a2840" stroke-width="1"/>
+  <rect x="12" y="536" width="1176" height="24" rx="6" fill="#080c18"/>
+  <text x="20" y="552" font-size="10" fill="#00ff88" font-family="monospace" letter-spacing="2">SYSTEM LOG</text>
+  <text x="20" y="574" font-size="10" fill="#00ff88" font-family="monospace">[12:14:01] ✓ Hermes Agent started — loading 754 MITRE skills...</text>
+  <text x="20" y="589" font-size="10" fill="#00cfff" font-family="monospace">[12:14:02] ℹ Wireshark attached to eth0 — capturing packets</text>
+  <text x="20" y="604" font-size="10" fill="#00ff88" font-family="monospace">[12:14:03] ✓ Nmap v7.94 ready</text>
+  <text x="20" y="619" font-size="10" fill="#ffaa00" font-family="monospace">[12:14:04] ↓ Installing Metasploit... 64%</text>
+  <text x="20" y="634" font-size="10" fill="#445566" font-family="monospace">[12:14:05] ℹ Dashboard loaded 15 tools · 3 active · 1 running</text>
+  <text x="20" y="649" font-size="10" fill="#00cfff" font-family="monospace">[12:14:06] ℹ ARP packet detected — possible network scan</text>
+</svg>

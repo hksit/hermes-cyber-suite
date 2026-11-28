@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="700" viewBox="0 0 1200 700">
+  <rect width="1200" height="700" fill="#080b14"/>
+  <!-- Browser chrome -->
+  <rect width="1200" height="40" fill="#1a1a2e"/>
+  <circle cx="20" cy="20" r="6" fill="#ff5f57"/>
+  <circle cx="40" cy="20" r="6" fill="#febc2e"/>
+  <circle cx="60" cy="20" r="6" fill="#28c840"/>
+  <rect x="80" y="10" width="900" height="20" rx="4" fill="#0d0d1a"/>
+  <text x="530" y="24" font-size="10" fill="#445566" font-family="monospace" text-anchor="middle">pentest-report-192.168.1.0-2026-11-28.html</text>
+  <!-- Cover page area -->
+  <rect x="0" y="40" width="1200" height="300" fill="#080b14"/>
+  <!-- radial gradient bg -->
+  <defs>
+    <radialGradient id="coverGrad" cx="50%" cy="30%" r="60%">
+      <stop offset="0%" style="stop-color:#0d1a2e"/>
+      <stop offset="100%" style="stop-color:#080b14"/>
+    </radialGradient>
+    <linearGradient id="critGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" style="stop-color:#ff1744"/>
+      <stop offset="100%" style="stop-color:#ff5252"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="40" width="1200" height="300" fill="url(#coverGrad)"/>
+  <text x="600" y="90" font-size="36" text-anchor="middle">⚡</text>
+  <text x="600" y="130" font-size="28" fill="#4fc3f7" font-family="monospace" font-weight="bold" text-anchor="middle" letter-spacing="4">HERMES CYBER SUITE</text>
+  <text x="600" y="158" font-size="16" fill="#c8d8e8" font-family="monospace" text-anchor="middle">Penetration Test Report</text>
+  <!-- Risk box -->
+  <rect x="470" y="172" width="260" height="70" rx="12" fill="rgba(255,82,82,.1)" stroke="rgba(255,82,82,.3)" stroke-width="2"/>
+  <text x="600" y="196" font-size="10" fill="#ff5252" font-family="monospace" text-anchor="middle" letter-spacing="2">OVERALL RISK RATING</text>
+  <text x="600" y="232" font-size="38" fill="#ff5252" font-family="monospace" font-weight="900" text-anchor="middle" letter-spacing="4">HIGH</text>
+  <!-- Meta grid -->
+  <rect x="200" y="256" width="180" height="52" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="290" y="274" font-size="8" fill="#5a7a9a" font-family="monospace" text-anchor="middle">TARGET</text>
+  <text x="290" y="295" font-size="12" fill="#c8d8e8" font-family="monospace" text-anchor="middle">192.168.1.0/24</text>
+  <rect x="390" y="256" width="180" height="52" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="480" y="274" font-size="8" fill="#5a7a9a" font-family="monospace" text-anchor="middle">TESTER</text>
+  <text x="480" y="295" font-size="12" fill="#c8d8e8" font-family="monospace" text-anchor="middle">Hermes Agent</text>
+  <rect x="580" y="256" width="180" height="52" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="670" y="274" font-size="8" fill="#5a7a9a" font-family="monospace" text-anchor="middle">REPORT DATE</text>
+  <text x="670" y="295" font-size="12" fill="#c8d8e8" font-family="monospace" text-anchor="middle">2026-11-28</text>
+  <rect x="770" y="256" width="180" height="52" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="860" y="274" font-size="8" fill="#5a7a9a" font-family="monospace" text-anchor="middle">CLIENT</text>
+  <text x="860" y="295" font-size="12" fill="#c8d8e8" font-family="monospace" text-anchor="middle">Internal</text>
+  <!-- Executive summary section -->
+  <rect x="12" y="348" width="1176" height="1" fill="#1a2840"/>
+  <text x="24" y="374" font-size="16" fill="#4fc3f7" font-family="monospace" font-weight="bold">01 — EXECUTIVE SUMMARY</text>
+  <!-- Stat boxes -->
+  <rect x="24" y="384" width="100" height="60" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="74" y="414" font-size="28" fill="#ff1744" font-family="monospace" font-weight="bold" text-anchor="middle">1</text>
+  <text x="74" y="432" font-size="8" fill="#5a7a9a" font-family="monospace" text-anchor="middle">CRITICAL</text>
+  <rect x="136" y="384" width="100" height="60" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="186" y="414" font-size="28" fill="#ff5252" font-family="monospace" font-weight="bold" text-anchor="middle">3</text>
+  <text x="186" y="432" font-size="8" fill="#5a7a9a" font-family="monospace" text-anchor="middle">HIGH</text>
+  <rect x="248" y="384" width="100" height="60" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="298" y="414" font-size="28" fill="#ffd740" font-family="monospace" font-weight="bold" text-anchor="middle">2</text>
+  <text x="298" y="432" font-size="8" fill="#5a7a9a" font-family="monospace" text-anchor="middle">MEDIUM</text>
+  <rect x="360" y="384" width="100" height="60" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="410" y="414" font-size="28" fill="#69f0ae" font-family="monospace" font-weight="bold" text-anchor="middle">1</text>
+  <text x="410" y="432" font-size="8" fill="#5a7a9a" font-family="monospace" text-anchor="middle">LOW</text>
+  <rect x="472" y="384" width="100" height="60" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="522" y="414" font-size="28" fill="#4fc3f7" font-family="monospace" font-weight="bold" text-anchor="middle">0</text>
+  <text x="522" y="432" font-size="8" fill="#5a7a9a" font-family="monospace" text-anchor="middle">INFO</text>
+  <!-- Finding card -->
+  <rect x="24" y="460" width="1152" height="90" rx="8" fill="#090d18" stroke="#1a2840" stroke-width="1"/>
+  <rect x="24" y="460" width="1152" height="36" rx="8" fill="#0d1525"/>
+  <text x="36" y="482" font-size="11" fill="#5a7a9a" font-family="monospace">F-001</text>
+  <text x="90" y="482" font-size="13" fill="#c8d8e8" font-family="monospace" font-weight="bold">Remote Code Execution via SQL Injection — /api/login endpoint</text>
+  <rect x="1050" y="466" width="68" height="20" rx="10" fill="rgba(255,23,68,.12)" stroke="rgba(255,23,68,.3)" stroke-width="1"/>
+  <text x="1084" y="480" font-size="9" fill="#ff1744" font-family="monospace" font-weight="bold" text-anchor="middle">CRITICAL</text>
+  <text x="36" y="506" font-size="9" fill="#5a7a9a" font-family="monospace">Tool: SQLMap</text>
+  <text x="140" y="506" font-size="9" fill="#5a7a9a" font-family="monospace">Target: 192.168.1.5:80</text>
+  <text x="300" y="506" font-size="9" fill="#5a7a9a" font-family="monospace">CVSS: 9.8</text>
+  <text x="380" y="506" font-size="9" fill="#5a7a9a" font-family="monospace">CVE: CVE-2024-1234</text>
+  <text x="520" y="506" font-size="9" fill="#5a7a9a" font-family="monospace">MITRE: T1190 — Exploit Public-Facing Application</text>
+  <text x="36" y="536" font-size="10" fill="#4fc3f7" font-family="monospace">Evidence: sqlmap -u "http://192.168.1.5/api/login" --dbs → returned database names</text>
+  <!-- Footer -->
+  <rect x="0" y="664" width="1200" height="36" fill="#090d18" stroke="#1a2840" stroke-width="1"/>
+  <text x="600" y="686" font-size="10" fill="#445566" font-family="monospace" text-anchor="middle">⚡ Hermes Agent Cybersecurity Suite · github.com/hksit/hermes-cyber-suite · MIT License · Authorized use only</text>
+</svg>
