@@ -24,6 +24,32 @@
 ### Professional HTML Report Output
 ![Report Output](docs/screenshots/report-output.svg)
 
+### AI Assistant + Provider Settings (Groq, Gemini, Ollama, Claude, Custom MCP)
+![AI Assistant and Provider Settings](docs/screenshots/ai-assistant.svg)
+
+---
+
+## 🧠 AI Assistant — Plug in Any AI
+
+Hermes includes an **open AI plugin system** — bring your own API key and the AI Assistant activates instantly. No vendor lock-in.
+
+| Provider | Cost | Best For |
+|----------|------|---------|
+| ⚡ **Groq** (Recommended for students) | **FREE** — 14,400 req/day | Fast llama3, great for lab help |
+| ✨ **Google Gemini** | **FREE** — 1M tokens/day | CVE summaries, threat analysis |
+| 🤖 **OpenAI GPT-4** | Paid (affordable) | Complex pentest reasoning |
+| 🧡 **Anthropic Claude** | Paid (affordable) | Security analysis, report writing |
+| 🦙 **Ollama (Local)** | **FREE** — runs offline | Air-gapped labs, full privacy |
+| 🔌 **Custom MCP Server** | FREE | Shodan, VirusTotal, any tool |
+
+**How it works:** Click **⚙ AI** in the dashboard header → paste your API key → click ACTIVATE. Keys are stored only in your browser's localStorage — never committed to GitHub.
+
+The AI Assistant guides students through:
+- Running and interpreting Nmap, Metasploit, SQLMap output
+- TAFE Cert IV lab exercises step-by-step
+- Writing professional pentest findings
+- Understanding CVEs and MITRE ATT&CK techniques
+
 ---
 
 ## ⚠️ Ethical & Legal Use

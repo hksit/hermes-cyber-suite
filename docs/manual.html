@@ -194,8 +194,9 @@
   <a href="#wireshark"><span class="num">08</span> Wireshark Panel</a>
   <a href="#skills"><span class="num">09</span> Hermes Skills</a>
   <a href="#files"><span class="num">10</span> File Structure</a>
-  <a href="#autoupdate"><span class="num">11</span> Auto-Update <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:4px;padding:1px 5px;font-size:9px;margin-left:4px">REQUIRED</span></a>
-  <a href="#legal"><span class="num">12</span> Legal &amp; Ethics</a>
+  <a href="#aiprovider"><span class="num">11</span> AI Provider <span style="background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;border-radius:4px;padding:1px 5px;font-size:9px;margin-left:4px">NEW</span></a>
+  <a href="#autoupdate"><span class="num">12</span> Auto-Update <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:4px;padding:1px 5px;font-size:9px;margin-left:4px">REQUIRED</span></a>
+  <a href="#legal"><span class="num">13</span> Legal &amp; Ethics</a>
 </nav>
 
 <main>
@@ -770,9 +771,72 @@ sudo tshark -i eth0 -T fields -e frame.time -e ip.src -e ip.dst -e _ws.col.Proto
   </div>
 </section>
 
-<!-- ===== 11 AUTO-UPDATE ===== -->
+<!-- ===== 11 AI PROVIDER ===== -->
+<section id="aiprovider">
+  <h2>11 — AI Provider Settings <span style="background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;border-radius:6px;padding:2px 10px;font-size:12px;vertical-align:middle;margin-left:8px">NEW</span></h2>
+
+  <p>Hermes includes an <strong>open AI plugin system</strong> — plug in any AI provider using your own API key. The system is designed so you can swap AI providers as better models emerge. Keys are stored only in your browser's <code>localStorage</code> and are never committed to GitHub or sent anywhere except your chosen provider.</p>
+
+  <h3>Supported AI Providers</h3>
+  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px;margin:16px 0">
+    <div style="background:var(--bg3);border:1px solid #ff6b3544;border-left:3px solid #ff6b35;border-radius:8px;padding:14px">
+      <div style="font-size:18px;margin-bottom:4px">⚡ Groq <span style="font-size:10px;background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;border-radius:10px;padding:1px 7px;margin-left:4px">FREE ★ RECOMMENDED</span></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">14,400 requests/day free. Very fast llama3. Best for TAFE students — no cost required.</div>
+      <a href="https://console.groq.com" target="_blank" style="font-size:11px;color:#ff6b35">Get free key at console.groq.com ↗</a>
+    </div>
+    <div style="background:var(--bg3);border:1px solid #4285f444;border-left:3px solid #4285f4;border-radius:8px;padding:14px">
+      <div style="font-size:18px;margin-bottom:4px">✨ Google Gemini <span style="font-size:10px;background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;border-radius:10px;padding:1px 7px;margin-left:4px">FREE</span></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">1 million tokens/day free. Excellent for CVE summaries and threat analysis.</div>
+      <a href="https://aistudio.google.com" target="_blank" style="font-size:11px;color:#4285f4">Get free key at aistudio.google.com ↗</a>
+    </div>
+    <div style="background:var(--bg3);border:1px solid #10a37f44;border-left:3px solid #10a37f;border-radius:8px;padding:14px">
+      <div style="font-size:18px;margin-bottom:4px">🤖 OpenAI GPT-4</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Paid. GPT-4o-mini is affordable. Best reasoning for complex pentest analysis.</div>
+      <a href="https://platform.openai.com" target="_blank" style="font-size:11px;color:#10a37f">platform.openai.com ↗</a>
+    </div>
+    <div style="background:var(--bg3);border:1px solid #d4573c44;border-left:3px solid #d4573c;border-radius:8px;padding:14px">
+      <div style="font-size:18px;margin-bottom:4px">🧡 Anthropic Claude</div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Paid. Claude Haiku is fast and affordable. Excellent for security analysis and report writing.</div>
+      <a href="https://console.anthropic.com" target="_blank" style="font-size:11px;color:#d4573c">console.anthropic.com ↗</a>
+    </div>
+    <div style="background:var(--bg3);border:1px solid #8b5cf644;border-left:3px solid #8b5cf6;border-radius:8px;padding:14px">
+      <div style="font-size:18px;margin-bottom:4px">🦙 Ollama (Local) <span style="font-size:10px;background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;border-radius:10px;padding:1px 7px;margin-left:4px">FREE + OFFLINE</span></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Run AI on your own machine. No internet needed. Perfect for air-gapped lab environments.</div>
+      <a href="https://ollama.ai" target="_blank" style="font-size:11px;color:#8b5cf6">ollama.ai ↗</a>
+    </div>
+    <div style="background:var(--bg3);border:1px solid #00ff8844;border-left:3px solid #00ff88;border-radius:8px;padding:14px">
+      <div style="font-size:18px;margin-bottom:4px">🔌 Custom MCP Server <span style="font-size:10px;background:#00ff8822;color:#00ff88;border:1px solid #00ff8844;border-radius:10px;padding:1px 7px;margin-left:4px">FREE</span></div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:8px">Connect any MCP-compatible server. Shodan, VirusTotal, custom security tools, your own AI.</div>
+      <span style="font-size:11px;color:#00ff88">Paste your MCP server URL</span>
+    </div>
+  </div>
+
+  <h3>How to Configure (3 steps)</h3>
+  <ol style="margin:12px 0 0 20px;line-height:2.2;font-size:14px">
+    <li>Click the <span style="background:#0a0f1e;border:1px solid #445566;color:#445566;padding:2px 8px;border-radius:4px;font-family:monospace;font-size:12px">⚙ AI</span> button in the dashboard header</li>
+    <li>Paste your API key into your chosen provider's field (get Groq free at <a href="https://console.groq.com" target="_blank" style="color:var(--accent)">console.groq.com</a>)</li>
+    <li>Click <span style="background:#ff6b3522;border:1px solid #ff6b35;color:#ff6b35;padding:2px 8px;border-radius:4px;font-family:monospace;font-size:12px">ACTIVATE</span> — the AI Assistant will light up instantly</li>
+  </ol>
+
+  <h3>What the AI Assistant Does</h3>
+  <ul style="margin:12px 0 0 20px;line-height:2.2;font-size:14px">
+    <li>Guides students step-by-step through TAFE Cert IV lab exercises</li>
+    <li>Interprets Nmap, Metasploit, SQLMap, Wireshark tool output</li>
+    <li>Helps write professional pentest findings for the report generator</li>
+    <li>Explains CVEs, CVSS scores, and MITRE ATT&CK techniques</li>
+    <li>Answers security questions in real-time during labs</li>
+    <li>Always reminds students about ethical and legal testing requirements</li>
+  </ul>
+
+  <div style="background:#00ff8808;border:1px solid #00ff8830;border-radius:8px;padding:16px;margin-top:20px">
+    <div style="font-size:13px;color:#00ff88;font-weight:700;margin-bottom:8px">🔒 Security &amp; Privacy</div>
+    <p style="font-size:13px;line-height:1.8">API keys are stored only in your browser's <code>localStorage</code>. They are <strong>never</strong> included in source code, never committed to GitHub, and never sent anywhere except your chosen AI provider's official API endpoint. You can clear them at any time by clearing your browser storage.</p>
+  </div>
+</section>
+
+<!-- ===== 12 AUTO-UPDATE ===== -->
 <section id="autoupdate">
-  <h2>11 — Auto-Update System <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:6px;padding:2px 10px;font-size:12px;vertical-align:middle;margin-left:8px">MANDATORY</span></h2>
+  <h2>12 — Auto-Update System <span style="background:#ff174422;color:#ff1744;border:1px solid #ff174444;border-radius:6px;padding:2px 10px;font-size:12px;vertical-align:middle;margin-left:8px">MANDATORY</span></h2>
 
   <div class="alert" style="border-color:#ff1744;background:rgba(255,23,68,.06)">
     <strong style="color:#ff1744">⚠️ Why updates are mandatory</strong>
@@ -868,7 +932,7 @@ tail -50 auto-update/update.log</code>
 
 <!-- ===== 12 LEGAL ===== -->
 <section id="legal">
-  <h2>12 — Legal &amp; Ethics</h2>
+  <h2>13 — Legal &amp; Ethics</h2>
   <div class="legal-box">
     <h3 style="color:var(--red);margin-bottom:12px">⚖️ Authorised Use Only</h3>
     <p><strong>Always test only on systems you own or have written authorisation to test. Unauthorised pentesting is illegal in most jurisdictions.</strong></p>

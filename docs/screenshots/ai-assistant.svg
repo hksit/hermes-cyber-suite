@@ -1,0 +1,191 @@
+<svg viewBox="0 0 900 540" xmlns="http://www.w3.org/2000/svg" style="font-family:monospace;background:#080b14">
+  <defs>
+    <linearGradient id="g1" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" style="stop-color:#00ff88;stop-opacity:1"/>
+      <stop offset="100%" style="stop-color:#00cfff;stop-opacity:1"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Background -->
+  <rect width="900" height="540" fill="#080b14"/>
+
+  <!-- Settings Modal backdrop -->
+  <rect width="900" height="540" fill="rgba(0,0,0,0.6)" opacity="0.0"/>
+
+  <!-- === AI ASSISTANT PANEL === -->
+  <rect x="16" y="16" width="560" height="510" rx="8" fill="#090d18" stroke="#00ff8844" stroke-width="1"/>
+
+  <!-- Panel header -->
+  <rect x="16" y="16" width="560" height="40" rx="8" fill="#080c18"/>
+  <rect x="16" y="44" width="560" height="12" fill="#080c18"/>
+  <rect x="16" y="56" width="560" height="1" fill="#1a2840"/>
+
+  <!-- Brain icon -->
+  <text x="30" y="40" font-size="16" fill="#00ff88">🧠</text>
+  <text x="52" y="34" font-size="11" fill="#00ff88" letter-spacing="2" font-weight="700">AI SECURITY ASSISTANT</text>
+  <text x="52" y="46" font-size="9" fill="#ff6b35">⚡ Groq — llama3-8b-8192</text>
+
+  <!-- Clear button -->
+  <rect x="468" y="22" width="45" height="18" rx="3" fill="none" stroke="#1a2840" stroke-width="1"/>
+  <text x="484" y="34" font-size="8" fill="#445566" text-anchor="middle">CLEAR</text>
+
+  <!-- AI Settings button -->
+  <rect x="516" y="22" width="52" height="18" rx="3" fill="#00ff8811" stroke="#00ff8844" stroke-width="1"/>
+  <text x="542" y="34" font-size="8" fill="#00ff88" text-anchor="middle">⚙ AI SETTINGS</text>
+
+  <!-- Quick prompt chips -->
+  <rect x="16" y="57" width="560" height="30" fill="#070a12"/>
+  <rect x="16" y="87" width="560" height="1" fill="#1a2840"/>
+
+  <!-- Chips -->
+  <rect x="22" y="63" width="82" height="16" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="63" y="74" font-size="8" fill="#445566" text-anchor="middle">🔍 Nmap scan help</text>
+
+  <rect x="108" y="63" width="90" height="16" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="153" y="74" font-size="8" fill="#445566" text-anchor="middle">💣 Metasploit guide</text>
+
+  <rect x="202" y="63" width="80" height="16" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="242" y="74" font-size="8" fill="#445566" text-anchor="middle">🗄️ SQL injection</text>
+
+  <rect x="286" y="63" width="90" height="16" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="331" y="74" font-size="8" fill="#445566" text-anchor="middle">📡 Wireshark filters</text>
+
+  <rect x="380" y="63" width="80" height="16" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="420" y="74" font-size="8" fill="#445566" text-anchor="middle">📋 Write a finding</text>
+
+  <rect x="464" y="63" width="80" height="16" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="504" y="74" font-size="8" fill="#445566" text-anchor="middle">⚔️ MITRE ATT&amp;CK</text>
+
+  <!-- Chat messages area -->
+  <!-- AI welcome message -->
+  <text x="30" y="104" font-size="8" fill="#334455">🧠 HERMES AI · 09:14:22</text>
+  <rect x="22" y="108" width="420" height="68" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="34" y="122" font-size="10" fill="#c8d8e8">👋 Hello! I'm the Hermes AI Security Assistant.</text>
+  <text x="34" y="136" font-size="10" fill="#c8d8e8">I can help you with:</text>
+  <text x="34" y="150" font-size="10" fill="#00ff88">• Running and interpreting security tool output</text>
+  <text x="34" y="162" font-size="10" fill="#00ff88">• TAFE Cert IV lab exercises (VU23215, VU23222...)</text>
+
+  <!-- User message -->
+  <text x="400" y="194" font-size="8" fill="#334455" text-anchor="end">👤 YOU · 09:15:01</text>
+  <rect x="230" y="198" width="338" height="30" rx="8" fill="#001a2a" stroke="#00cfff33" stroke-width="1"/>
+  <text x="244" y="214" font-size="10" fill="#c8d8e8">How do I run an Nmap scan for open ports?</text>
+
+  <!-- AI response -->
+  <text x="30" y="244" font-size="8" fill="#334455">🧠 HERMES AI · 09:15:03</text>
+  <rect x="22" y="248" width="460" height="120" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="34" y="264" font-size="10" fill="#c8d8e8">Great question! For a comprehensive Nmap scan, use:</text>
+  <rect x="30" y="270" width="300" height="40" rx="4" fill="#060810" stroke="#1a284044" stroke-width="1"/>
+  <text x="40" y="284" font-size="10" fill="#00ff88" font-family="monospace">nmap -sV -sC -O -p- 192.168.1.1</text>
+  <text x="40" y="298" font-size="9" fill="#445566">-sV: version detection  -sC: default scripts  -O: OS detect</text>
+  <text x="34" y="320" font-size="10" fill="#c8d8e8">This maps to VU23217 (Network Security) and covers</text>
+  <text x="34" y="334" font-size="10" fill="#c8d8e8">MITRE ATT&amp;CK T1046 — Network Service Scanning.</text>
+  <text x="34" y="348" font-size="10" fill="#ffaa00">⚠ Only scan systems you own or have written auth to test.</text>
+
+  <!-- User follow-up -->
+  <text x="400" y="384" font-size="8" fill="#334455" text-anchor="end">👤 YOU · 09:15:30</text>
+  <rect x="200" y="388" width="368" height="30" rx="8" fill="#001a2a" stroke="#00cfff33" stroke-width="1"/>
+  <text x="214" y="404" font-size="10" fill="#c8d8e8">Help me write a finding for open port 22 with weak SSH</text>
+
+  <!-- Typing indicator -->
+  <text x="30" y="434" font-size="8" fill="#334455">🧠 HERMES AI · typing...</text>
+  <rect x="22" y="438" width="80" height="28" rx="8" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <circle cx="42" cy="452" r="4" fill="#00ff88" opacity="0.9"/>
+  <circle cx="56" cy="452" r="4" fill="#00ff88" opacity="0.6"/>
+  <circle cx="70" cy="452" r="4" fill="#00ff88" opacity="0.3"/>
+
+  <!-- Input bar -->
+  <rect x="16" y="478" width="560" height="1" fill="#1a2840"/>
+  <rect x="16" y="479" width="560" height="47" rx="0" fill="#070a12"/>
+  <rect x="22" y="488" width="470" height="30" rx="6" fill="#060810" stroke="#00ff8830" stroke-width="1"/>
+  <text x="34" y="507" font-size="10" fill="#445566">Ask about pentesting, CVEs, MITRE ATT&amp;CK, lab help...</text>
+  <rect x="498" y="488" width="70" height="30" rx="6" fill="url(#g1)"/>
+  <text x="533" y="507" font-size="14" fill="#001a0a" text-anchor="middle" font-weight="700">➤</text>
+
+  <!-- === AI PROVIDER SETTINGS PANEL === -->
+  <rect x="596" y="16" width="288" height="510" rx="8" fill="#090d18" stroke="#00ff8844" stroke-width="1.5"/>
+
+  <!-- Settings header -->
+  <rect x="596" y="16" width="288" height="44" rx="8" fill="#080c18"/>
+  <rect x="596" y="48" width="288" height="12" fill="#080c18"/>
+  <rect x="596" y="60" width="288" height="1" fill="#1a2840"/>
+  <text x="612" y="34" font-size="12" fill="#00ff88" letter-spacing="2" font-weight="700">⚙ AI PROVIDER SETTINGS</text>
+  <text x="612" y="48" font-size="8" fill="#445566">Add your API key — activate any provider</text>
+
+  <!-- Active status bar -->
+  <rect x="596" y="61" width="288" height="22" fill="#070a12"/>
+  <rect x="596" y="83" width="288" height="1" fill="#1a2840"/>
+  <circle cx="610" cy="72" r="4" fill="#00ff88"/>
+  <text x="620" y="76" font-size="9" fill="#00ff88">Active: ⚡ Groq — AI Assistant enabled</text>
+
+  <!-- Provider: Groq (active) -->
+  <rect x="602" y="90" width="276" height="90" rx="6" fill="#ff6b3508" stroke="#ff6b3555" stroke-width="1"/>
+  <rect x="602" y="90" width="3" height="90" rx="1" fill="#ff6b35"/>
+  <text x="616" y="106" font-size="14">⚡</text>
+  <text x="634" y="104" font-size="11" fill="#ddeeff" font-weight="700">Groq (Free &amp; Fast)</text>
+  <rect x="700" y="97" width="28" height="12" rx="6" fill="#00ff8822" stroke="#00ff8844" stroke-width="1"/>
+  <text x="714" y="106" font-size="8" fill="#00ff88" text-anchor="middle">FREE</text>
+  <rect x="732" y="97" width="40" height="12" rx="6" fill="#ff6b3522" stroke="#ff6b3544" stroke-width="1"/>
+  <text x="752" y="106" font-size="8" fill="#ff6b35" text-anchor="middle">ACTIVE</text>
+  <text x="634" y="118" font-size="8" fill="#445566">Free tier — 14,400 req/day. Best for TAFE students.</text>
+  <text x="612" y="135" font-size="8" fill="#334455">API KEY</text>
+  <rect x="612" y="140" width="180" height="22" rx="4" fill="#060810" stroke="#ff6b3544" stroke-width="1"/>
+  <text x="622" y="155" font-size="10" fill="#ff6b35">gsk_••••••••••••••••••••</text>
+  <text x="800" y="155" font-size="11" fill="#334455">👁</text>
+  <rect x="618" y="168" width="40" height="14" rx="3" fill="#ff6b3522" stroke="#ff6b35" stroke-width="1"/>
+  <text x="638" y="178" font-size="8" fill="#ff6b35" text-anchor="middle">✓ ACTIVE</text>
+  <rect x="662" y="168" width="38" height="14" rx="3" fill="#060810" stroke="#1a2840" stroke-width="1"/>
+  <text x="681" y="178" font-size="8" fill="#00cfff" text-anchor="middle">⚡ TEST</text>
+
+  <!-- Provider: Gemini -->
+  <rect x="602" y="188" width="276" height="76" rx="6" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="616" y="204" font-size="14">✨</text>
+  <text x="634" y="202" font-size="11" fill="#ddeeff" font-weight="700">Google Gemini</text>
+  <rect x="714" y="195" width="28" height="12" rx="6" fill="#00ff8822" stroke="#00ff8844" stroke-width="1"/>
+  <text x="728" y="204" font-size="8" fill="#00ff88" text-anchor="middle">FREE</text>
+  <text x="634" y="216" font-size="8" fill="#445566">Free tier — 1M tokens/day. Great CVE summaries.</text>
+  <text x="612" y="233" font-size="8" fill="#334455">API KEY</text>
+  <rect x="612" y="238" width="180" height="22" rx="4" fill="#060810" stroke="#1a2840" stroke-width="1"/>
+  <text x="622" y="253" font-size="10" fill="#445566">AIza••••••••••••••••••</text>
+  <rect x="618" y="254" width="52" height="14" rx="3" fill="#060810" stroke="#445566" stroke-width="1"/>
+  <text x="644" y="264" font-size="8" fill="#c8d8e8" text-anchor="middle">ACTIVATE</text>
+
+  <!-- Provider: OpenAI -->
+  <rect x="602" y="272" width="276" height="62" rx="6" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="616" y="288" font-size="14">🤖</text>
+  <text x="634" y="286" font-size="11" fill="#ddeeff" font-weight="700">OpenAI GPT-4</text>
+  <text x="634" y="300" font-size="8" fill="#445566">Paid. GPT-4o-mini affordable. Best reasoning.</text>
+  <text x="612" y="317" font-size="8" fill="#334455">API KEY</text>
+  <rect x="612" y="322" width="180" height="22" rx="4" fill="#060810" stroke="#1a2840" stroke-width="1"/>
+  <text x="622" y="337" font-size="10" fill="#445566">sk-••••••••••••••••••</text>
+
+  <!-- Provider: Ollama -->
+  <rect x="602" y="342" width="276" height="62" rx="6" fill="#0d1525" stroke="#1a2840" stroke-width="1"/>
+  <text x="616" y="358" font-size="14">🦙</text>
+  <text x="634" y="356" font-size="11" fill="#ddeeff" font-weight="700">Ollama (Local AI)</text>
+  <rect x="724" y="349" width="28" height="12" rx="6" fill="#00ff8822" stroke="#00ff8844" stroke-width="1"/>
+  <text x="738" y="358" font-size="8" fill="#00ff88" text-anchor="middle">FREE</text>
+  <text x="634" y="370" font-size="8" fill="#445566">Offline. Run AI on your own machine.</text>
+  <text x="612" y="387" font-size="8" fill="#334455">SERVER URL</text>
+  <rect x="612" y="392" width="180" height="22" rx="4" fill="#060810" stroke="#1a2840" stroke-width="1"/>
+  <text x="622" y="407" font-size="10" fill="#445566">http://localhost:11434</text>
+
+  <!-- Provider: Custom MCP -->
+  <rect x="602" y="412" width="276" height="62" rx="6" fill="#0d1525" stroke="#00ff8822" stroke-width="1"/>
+  <text x="616" y="428" font-size="14">🔌</text>
+  <text x="634" y="426" font-size="11" fill="#ddeeff" font-weight="700">Custom MCP Server</text>
+  <rect x="748" y="419" width="28" height="12" rx="6" fill="#00ff8822" stroke="#00ff8844" stroke-width="1"/>
+  <text x="762" y="428" font-size="8" fill="#00ff88" text-anchor="middle">FREE</text>
+  <text x="634" y="440" font-size="8" fill="#445566">Connect any MCP server. Shodan, VirusTotal, custom.</text>
+  <text x="612" y="457" font-size="8" fill="#334455">MCP SERVER URL</text>
+  <rect x="612" y="462" width="180" height="22" rx="4" fill="#060810" stroke="#00ff8830" stroke-width="1"/>
+  <text x="622" y="477" font-size="10" fill="#445566">https://your-mcp-server.com</text>
+
+  <!-- Footer -->
+  <rect x="596" y="484" width="288" height="1" fill="#1a2840"/>
+  <rect x="596" y="485" width="288" height="41" rx="0" fill="#070a12"/>
+  <text x="612" y="498" font-size="8" fill="#334455">🔒 Keys stored in localStorage only — never in source code</text>
+  <text x="612" y="510" font-size="8" fill="#334455">or committed to GitHub. Your keys stay private.</text>
+
+  <!-- Title overlay -->
+  <text x="450" y="535" font-size="10" fill="#334455" text-anchor="middle" letter-spacing="2">HERMES AGENT — AI PROVIDER SETTINGS &amp; ASSISTANT</text>
+</svg>

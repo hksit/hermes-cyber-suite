@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { downloadReport } from './ReportGenerator';
 import ThreatFeed from './ThreatFeed';
+import AIAssistant from './AIAssistant';
+import AIProviderSettings from './AIProvider';
 
 const TOOLS = [
   { id: 'hermes',     name: 'Hermes Agent',    icon: '🧠', cat: 'CORE',    color: '#00ff88', desc: 'Self-improving AI agent by Nous Research' },
@@ -42,6 +44,8 @@ export default function App() {
   const [updateModal, setUpdateModal] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(localStorage.getItem('hermes_last_update') || null);
   const [toast, setToast] = useState(null); // { msg, color }
+  const [showAI, setShowAI] = useState(false);
+  const [showAISettings, setShowAISettings] = useState(false);
   const logRef = useRef(null);
   const pktRef = useRef(null);
   const wsRef = useRef(null);
@@ -268,6 +272,12 @@ export default function App() {
           <button onClick={()=>setShowReport(r=>!r)} style={{background:showReport?'#1a0820':'#100a20',border:`1px solid ${showReport?'#ff88cc':'#7c4dff'}`,color:showReport?'#ff88cc':'#b39ddb',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}}>
             📋 {showReport?'HIDE REPORT':'GENERATE REPORT'}
           </button>
+          <button onClick={()=>setShowAI(a=>!a)} style={{background:showAI?'#001a0a':'#001208',border:`1px solid ${showAI?'#00ff88':'#00ff8844'}`,color:'#00ff88',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1,fontWeight:700}}>
+            🧠 {showAI?'HIDE AI':'AI ASSISTANT'}
+          </button>
+          <button onClick={()=>setShowAISettings(true)} style={{background:'#0a0f1e',border:`1px solid #445566`,color:'#445566',padding:'6px 10px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}} title="AI Provider Settings">
+            ⚙ AI
+          </button>
           {/* ONE-CLICK UPDATE BUTTON */}
           <button
             onClick={runSystemUpdate}
@@ -390,6 +400,13 @@ export default function App() {
         </div>
       </div>
 
+      {/* AI ASSISTANT PANEL */}
+      {showAI && (
+        <div style={{padding:'0 16px 16px',maxWidth:1400,margin:'0 auto'}}>
+          <AIAssistant onOpenSettings={()=>setShowAISettings(true)} />
+        </div>
+      )}
+
       {/* THREAT INTELLIGENCE FEED */}
       <ThreatFeed />
 
@@ -474,6 +491,9 @@ export default function App() {
           </div>
         </div>
       )}
+
+      {/* ── AI PROVIDER SETTINGS MODAL ───────────────────── */}
+      {showAISettings && <AIProviderSettings onClose={()=>setShowAISettings(false)} />}
 
       {/* ── UPDATE MODAL ─────────────────────────────────── */}
       {updateModal && (
