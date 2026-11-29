@@ -7,6 +7,7 @@ import TelegramConnect, { sendTelegram, loadTelegramConfig, TG } from './Telegra
 import HelpFeedback from './HelpFeedback';
 import InstallGuide from './InstallGuide';
 import ToolLauncher from './ToolLauncher';
+import CommandLibrary from './CommandLibrary';
 
 const TOOLS = [
   { id: 'hermes',     name: 'Hermes Agent',    icon: '🧠', cat: 'CORE',    color: '#00ff88', desc: 'Self-improving AI agent by Nous Research' },
@@ -518,8 +519,8 @@ export default function App() {
           {/* Tab bar */}
           <div style={{display:'flex',borderBottom:`1px solid ${BORDER}`,background:'#070a14',flexShrink:0}}>
             {[
-              {id:'jobs',    label:'📋 JOB QUEUE',   badge: jobs.length > 0 ? jobs.length : null },
-              {id:'launcher',label:'⚡ LAUNCHER',     badge: null },
+              {id:'jobs',    label:'📋 JOB QUEUE',    badge: jobs.length > 0 ? jobs.length : null },
+              {id:'launcher',label:'⚡ COMMANDS',      badge: null },
               {id:'ai',      label:'🧠 AI ASSISTANT', badge: null },
             ].map(tab=>(
               <button key={tab.id} onClick={()=>setWorkTab(tab.id)} style={{
@@ -736,13 +737,31 @@ export default function App() {
             </div>
           )}
 
-          {/* ── LAUNCHER TAB ── */}
+          {/* ── COMMANDS TAB ── */}
           {workTab==='launcher' && (
-            <div style={{flex:1,overflowY:'auto',padding:'10px 12px'}}>
-              <ToolLauncher
-                runningTools={tools.filter(t=>t.status===STATUS.RUNNING).map(t=>t.id)}
-                onAskAI={(prompt) => { setAiPrompt(prompt); setWorkTab('ai'); }}
-                onShowAI={() => setWorkTab('ai')}
+            <div style={{flex:1,overflow:'hidden',display:'flex',flexDirection:'column'}}>
+              <CommandLibrary
+                onAddJob={(jobData) => {
+                  const job = {
+                    id: jobCounter.current++,
+                    type: jobData.type,
+                    label: jobData.label,
+                    icon: jobData.icon,
+                    tool: jobData.tool,
+                    target: jobData.target,
+                    cmd: jobData.cmd,
+                    notes: jobData.notes,
+                    status: JOB_STATUS.QUEUED,
+                    created: new Date().toLocaleTimeString(),
+                    started: null,
+                    finished: null,
+                    output: [],
+                    est: jobData.est,
+                  };
+                  setJobs(j=>[...j, job]);
+                  addLog(`[JOB] Queued: ${jobData.label} → ${jobData.target||'custom'}`);
+                  setWorkTab('jobs');
+                }}
               />
             </div>
           )}
