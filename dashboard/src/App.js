@@ -1508,8 +1508,9 @@ export default function App() {
                   {selectedResult && (() => {
                     const r = scanResults.find(x=>x.id===selectedResult);
                     if(!r) return null;
-                    const findings = r.lines.filter(l=>l.startsWith('[+')).length;
-                    const warnings = r.lines.filter(l=>l.startsWith('[!')).length;
+                    const lines = (r.lines||[]).filter(Boolean);
+                    const findings = lines.filter(l=>l.startsWith('[+')).length;
+                    const warnings = lines.filter(l=>l.startsWith('[!')).length;
                     return (
                       <div style={{background:r.color+'08',borderBottom:`2px solid ${r.color}44`,display:'flex',flexDirection:'column',maxHeight:'60%',flexShrink:0}}>
                         <div style={{padding:'8px 16px',display:'flex',justifyContent:'space-between',alignItems:'center',borderBottom:`1px solid ${r.color}22`,flexShrink:0}}>
@@ -1521,7 +1522,7 @@ export default function App() {
                             </div>
                           </div>
                           <div style={{display:'flex',gap:6,alignItems:'center'}}>
-                            {[['FINDINGS',findings,'#00ff88'],['WARNINGS',warnings,'#ffaa00'],['LINES',r.lines.length,'#00cfff']].map(([lbl,val,col])=>(
+                            {[['FINDINGS',findings,'#00ff88'],['WARNINGS',warnings,'#ffaa00'],['LINES',lines.length,'#00cfff']].map(([lbl,val,col])=>(
                               <div key={lbl} style={{textAlign:'center',padding:'2px 10px',borderRadius:4,background:col+'11',border:`1px solid ${col}33`}}>
                                 <div style={{fontSize:13,fontWeight:700,color:col,fontFamily:'monospace'}}>{val}</div>
                                 <div style={{fontSize:7,color:'#334455',letterSpacing:1}}>{lbl}</div>
@@ -1531,14 +1532,14 @@ export default function App() {
                           </div>
                         </div>
                         <div style={{flex:1,overflowY:'auto',padding:'10px 16px',fontFamily:'monospace',fontSize:10,lineHeight:1.8,scrollbarWidth:'thin',scrollbarColor:'#1a2840 transparent'}}>
-                          {r.lines.map((line,i)=>(
+                          {(r.lines||[]).filter(Boolean).map((line,i)=>(
                             <div key={i} style={{color:line.startsWith('[+]')?'#00ff88':line.startsWith('[!]')?'#ffaa00':line.startsWith('[*]')?'#00cfff':line.startsWith('$')?r.color:'#445566',wordBreak:'break-all'}}>{line}</div>
                           ))}
                         </div>
                         <div style={{display:'flex',gap:6,padding:'8px 16px',borderTop:`1px solid ${BORDER}`,flexShrink:0}}>
-                          <button onClick={()=>{const prompt=`I ran a ${r.tool} scan on "${r.target}" using: ${r.cmd}\n\nResults:\n${r.lines.join('\n')}\n\nAnalyse: 1) vulnerabilities found 2) severity/risk 3) recommended next steps 4) follow-up scans`;setAiPrompt(prompt);setWorkTab('ai');}} style={{flex:1,background:'#001a0a',border:'1px solid #00ff8855',color:'#00ff88',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace',fontWeight:700}}>🧠 AI ANALYSE</button>
+                          <button onClick={()=>{const prompt=`I ran a ${r.tool} scan on "${r.target}" using: ${r.cmd}\n\nResults:\n${(r.lines||[]).filter(Boolean).join('\n')}\n\nAnalyse: 1) vulnerabilities found 2) severity/risk 3) recommended next steps 4) follow-up scans`;setAiPrompt(prompt);setWorkTab('ai');}} style={{flex:1,background:'#001a0a',border:'1px solid #00ff8855',color:'#00ff88',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace',fontWeight:700}}>🧠 AI ANALYSE</button>
                           <button onClick={()=>{const blob=new Blob([`HERMES CYBER SUITE — SCAN RESULT\n${'='.repeat(50)}\nTool: ${r.tool}\nTarget: ${r.target}\nCommand: ${r.cmd}\nTime: ${r.date} ${r.time}\n${'='.repeat(50)}\n\n${r.lines.join('\n')}`],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${r.tool}_${r.target.replace(/[^a-z0-9]/gi,'_')}.txt`;a.click();}} style={{flex:1,background:'#0a0f1a',border:`1px solid ${BORDER}`,color:'#445566',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>⬇ SAVE .TXT</button>
-                          <button onClick={()=>{const finding={id:Date.now(),title:`${r.tool} — ${r.target}`,severity:r.lines.some(l=>l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED'))?'CRITICAL':r.lines.some(l=>l.startsWith('[!]'))?'HIGH':'MEDIUM',description:`${r.tool} scan on ${r.target} using: ${r.cmd}`,evidence:r.lines.filter(l=>l.startsWith('[+')||l.startsWith('[!')).join('\n'),recommendation:'Review findings and patch identified vulnerabilities.'};setReportFindings(f=>[...f,finding]);setShowReport(true);}} style={{flex:1,background:'#0a0518',border:'1px solid #7c4dff44',color:'#b39ddb',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>📋 ADD TO REPORT</button>
+                          <button onClick={()=>{const finding={id:Date.now(),title:`${r.tool} — ${r.target}`,severity:r.lines.some(l=>l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED'))?'CRITICAL':r.lines.some(l=>l.startsWith('[!]'))?'HIGH':'MEDIUM',description:`${r.tool} scan on ${r.target} using: ${r.cmd}`,evidence:(r.lines||[]).filter(Boolean).filter(l=>l.startsWith('[+')||l.startsWith('[!')).join('\n'),recommendation:'Review findings and patch identified vulnerabilities.'};setReportFindings(f=>[...f,finding]);setShowReport(true);}} style={{flex:1,background:'#0a0518',border:'1px solid #7c4dff44',color:'#b39ddb',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>📋 ADD TO REPORT</button>
                         </div>
                       </div>
                     );
@@ -1547,8 +1548,9 @@ export default function App() {
                   <div style={{overflowY:'auto',scrollbarWidth:'thin',scrollbarColor:'#1a2840 transparent'}}>
                     {scanResults.map(r=>{
                       const isSelected=selectedResult===r.id;
-                      const findings=r.lines.filter(l=>l.startsWith('[+')).length;
-                      const warnings=r.lines.filter(l=>l.startsWith('[!')).length;
+                      const rLines=(r.lines||[]).filter(Boolean);
+                      const findings=rLines.filter(l=>l.startsWith('[+')).length;
+                      const warnings=rLines.filter(l=>l.startsWith('[!')).length;
                       return (
                         <div key={r.id} onClick={()=>setSelectedResult(isSelected?null:r.id)} style={{padding:'10px 16px',borderBottom:`1px solid ${BORDER}`,cursor:'pointer',background:isSelected?r.color+'0d':'transparent',borderLeft:`4px solid ${isSelected?r.color:'transparent'}`,transition:'all .15s',display:'flex',alignItems:'center',gap:12}}>
                           <span style={{fontSize:18,flexShrink:0}}>{r.icon}</span>
