@@ -350,134 +350,154 @@ export default function App() {
         </div>
       )}
 
-      {/* Category filter */}
-      <div style={{background:BG2,borderBottom:`1px solid ${BORDER}`,padding:'8px 20px',display:'flex',gap:6,flexWrap:'wrap'}}>
-        {CATS.map(c=>(
-          <button key={c} onClick={()=>setCat(c)} style={{background:cat===c?'#001520':BG3,border:`1px solid ${cat===c?'#00cfff':BORDER}`,color:cat===c?'#00cfff':'#445566',padding:'4px 12px',borderRadius:20,cursor:'pointer',fontSize:10,letterSpacing:1}}>
-            {c}
-          </button>
-        ))}
-      </div>
+      {/* ══ 3-COLUMN LAYOUT ══════════════════════════════════════ */}
+      <div style={{display:'grid',gridTemplateColumns:'220px 1fr 280px',gap:0,height:'calc(100vh - 120px)',overflow:'hidden'}}>
 
-      <div style={{padding:16,display:'grid',gridTemplateColumns:'1fr 360px',gap:14,maxWidth:1400,margin:'0 auto'}}>
-        {/* Tool cards */}
-        <div>
-          {/* Running tools — collapsed status bar */}
-          {tools.filter(t=>t.status===STATUS.RUNNING).length > 0 && (
-            <div style={{background:BG2,border:`1px solid #00ff8822`,borderRadius:8,marginBottom:10,overflow:'hidden'}}>
-              <div style={{padding:'8px 14px',display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
-                <span style={{fontSize:9,color:'#334455',fontFamily:'monospace',letterSpacing:1,marginRight:4}}>● RUNNING</span>
-                {tools.filter(t=>t.status===STATUS.RUNNING).map(t=>(
-                  <div key={t.id}
-                    title={`${t.name} — click to stop`}
-                    style={{display:'flex',alignItems:'center',gap:5,background:'#001a0a',border:`1px solid ${t.color}33`,borderRadius:20,padding:'3px 10px',cursor:'pointer'}}
-                    onClick={()=>stop(t.id)}
-                  >
-                    <span style={{width:6,height:6,borderRadius:'50%',background:t.color,boxShadow:`0 0 4px ${t.color}`,display:'inline-block',animation:'pulse 1.5s infinite'}}/>
-                    <span style={{fontSize:10,color:t.color,fontFamily:'monospace'}}>{t.icon} {t.name}</span>
-                    <span style={{fontSize:8,color:'#334455',marginLeft:2}}>✕</span>
-                  </div>
-                ))}
-                <span style={{marginLeft:'auto',fontSize:9,color:'#334455',fontFamily:'monospace'}}>click to stop</span>
-              </div>
+        {/* ── LEFT SIDEBAR — Tools ─────────────────────────── */}
+        <div style={{background:'#070a14',borderRight:`1px solid ${BORDER}`,display:'flex',flexDirection:'column',overflow:'hidden'}}>
+          {/* Category filter */}
+          <div style={{padding:'8px 10px',borderBottom:`1px solid ${BORDER}`,display:'flex',flexDirection:'column',gap:4}}>
+            <div style={{fontSize:9,color:'#334455',fontFamily:'monospace',letterSpacing:1,marginBottom:2}}>CATEGORY</div>
+            <div style={{display:'flex',flexWrap:'wrap',gap:4}}>
+              {CATS.map(c=>(
+                <button key={c} onClick={()=>setCat(c)} style={{background:cat===c?'#001520':BG3,border:`1px solid ${cat===c?'#00cfff':BORDER}`,color:cat===c?'#00cfff':'#445566',padding:'2px 8px',borderRadius:10,cursor:'pointer',fontSize:9,letterSpacing:1}}>
+                  {c}
+                </button>
+              ))}
             </div>
-          )}
-
-          {/* Non-running tool cards */}
-          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(260px,1fr))',gap:12}}>
-            {visible.filter(t=>t.status!==STATUS.RUNNING).map(t=>(
-              <div key={t.id} style={{background:BG2,border:`1px solid ${BORDER}`,borderLeft:`3px solid ${t.color}`,borderRadius:8,padding:14}}>
-                <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:6}}>
-                  <div>
-                    <span style={{fontSize:20}}>{t.icon}</span>
-                    <span style={{marginLeft:8,fontSize:13,fontWeight:600,color:'#ddeeff'}}>{t.name}</span>
-                  </div>
-                  <div style={{background:statusColor(t.status)+'22',border:`1px solid ${statusColor(t.status)}44`,color:statusColor(t.status),fontSize:9,padding:'2px 7px',borderRadius:8,letterSpacing:1,whiteSpace:'nowrap'}}>
-                    {t.status==='INSTALLING'?`⚙ ${t.progress}%`:t.status}
-                  </div>
-                </div>
-                <div style={{fontSize:9,color:t.color,letterSpacing:1,marginBottom:4}}>{t.cat}</div>
-                <div style={{fontSize:11,color:'#556677',marginBottom:8}}>{t.desc}</div>
-                <div style={{height:3,background:BORDER,borderRadius:2,marginBottom:8,overflow:'hidden'}}>
-                  <div style={{height:'100%',width:`${t.progress}%`,background:t.color,borderRadius:2,transition:'width 0.3s'}}/>
-                </div>
-                <div style={{display:'flex',gap:6}}>
-                  {t.status===STATUS.PENDING && <button onClick={()=>install(t.id)} style={{flex:1,background:'#081808',border:'1px solid #ffaa00',color:'#ffaa00',padding:'5px',borderRadius:4,cursor:'pointer',fontSize:10,letterSpacing:1}}>INSTALL</button>}
-                  {t.status===STATUS.INSTALLED && <button onClick={()=>start(t.id)} style={{flex:1,background:'#081808',border:'1px solid #00ff88',color:'#00ff88',padding:'5px',borderRadius:4,cursor:'pointer',fontSize:10,letterSpacing:1}}>START</button>}
-                  {(t.status===STATUS.INSTALLED) && (
-                    <button onClick={()=>reset(t.id)} style={{background:BG3,border:`1px solid ${BORDER}`,color:'#445566',padding:'5px 8px',borderRadius:4,cursor:'pointer',fontSize:12}}>↺</button>
-                  )}
-                </div>
-              </div>
-            ))}
           </div>
 
-          {/* All visible tools are running — show prompt */}
-          {visible.length > 0 && visible.every(t=>t.status===STATUS.RUNNING) && (
-            <div style={{textAlign:'center',padding:'18px 0',color:'#334455',fontFamily:'monospace',fontSize:11}}>
-              All filtered tools are running — see the status bar above ↑ or use the Tool Launcher →
-            </div>
-          )}
+          {/* Tool list — scrollable */}
+          <div style={{flex:1,overflowY:'auto',padding:'8px 8px'}}>
+            {visible.map(t=>{
+              const isRunning = t.status===STATUS.RUNNING;
+              const isInstalling = t.status===STATUS.INSTALLING;
+              return (
+                <div key={t.id} style={{
+                  background: isRunning ? '#001a0a' : BG2,
+                  border:`1px solid ${isRunning ? t.color+'44' : BORDER}`,
+                  borderLeft:`3px solid ${isRunning ? t.color : '#1a2840'}`,
+                  borderRadius:6, padding:'8px 10px', marginBottom:6,
+                  transition:'all .15s',
+                }}>
+                  <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:4}}>
+                    <div style={{display:'flex',alignItems:'center',gap:6}}>
+                      {isRunning && <span style={{width:5,height:5,borderRadius:'50%',background:t.color,boxShadow:`0 0 4px ${t.color}`,display:'inline-block',flexShrink:0}}/>}
+                      <span style={{fontSize:12}}>{t.icon}</span>
+                      <span style={{fontSize:11,fontWeight:600,color: isRunning ? t.color : '#c8d8e8'}}>{t.name}</span>
+                    </div>
+                    <div style={{fontSize:8,color:statusColor(t.status),fontFamily:'monospace',letterSpacing:0.5}}>
+                      {isInstalling ? `${t.progress}%` : t.status}
+                    </div>
+                  </div>
+                  <div style={{fontSize:9,color:'#334455',marginBottom:6,lineHeight:1.4}}>{t.desc}</div>
+                  {isInstalling && (
+                    <div style={{height:2,background:BORDER,borderRadius:1,marginBottom:6,overflow:'hidden'}}>
+                      <div style={{height:'100%',width:`${t.progress}%`,background:t.color,borderRadius:1,transition:'width 0.3s'}}/>
+                    </div>
+                  )}
+                  <div style={{display:'flex',gap:4}}>
+                    {t.status===STATUS.PENDING && <button onClick={()=>install(t.id)} style={{flex:1,background:'transparent',border:'1px solid #ffaa0066',color:'#ffaa00',padding:'3px',borderRadius:3,cursor:'pointer',fontSize:9,letterSpacing:1}}>INSTALL</button>}
+                    {t.status===STATUS.INSTALLED && <button onClick={()=>start(t.id)} style={{flex:1,background:'transparent',border:'1px solid #00ff8866',color:'#00ff88',padding:'3px',borderRadius:3,cursor:'pointer',fontSize:9,letterSpacing:1}}>▶ START</button>}
+                    {isRunning && <button onClick={()=>stop(t.id)} style={{flex:1,background:'transparent',border:'1px solid #ff446666',color:'#ff4466',padding:'3px',borderRadius:3,cursor:'pointer',fontSize:9,letterSpacing:1}}>■ STOP</button>}
+                    {t.status===STATUS.INSTALLED && <button onClick={()=>reset(t.id)} style={{background:'transparent',border:`1px solid ${BORDER}`,color:'#334455',padding:'3px 6px',borderRadius:3,cursor:'pointer',fontSize:10}}>↺</button>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Install All shortcut */}
+          <div style={{padding:'8px',borderTop:`1px solid ${BORDER}`}}>
+            <button onClick={()=>tools.filter(t=>t.status===STATUS.PENDING).forEach(t=>install(t.id))}
+              style={{width:'100%',background:'#081808',border:'1px solid #ffaa0044',color:'#ffaa00',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,letterSpacing:1,fontFamily:'monospace'}}>
+              ⚡ INSTALL ALL PENDING
+            </button>
+          </div>
         </div>
 
-        {/* Right panels */}
-        <div style={{display:'flex',flexDirection:'column',gap:12}}>
-          {/* Wireshark */}
-          {wireshark && (
-            <div style={{background:BG2,border:`1px solid #bb88ff44`,borderRadius:8,overflow:'hidden'}}>
-              <div style={{background:'#0a0618',padding:'8px 14px',borderBottom:`1px solid #bb88ff22`,display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-                <div style={{fontSize:11,color:'#bb88ff',letterSpacing:2}}>📡 WIRESHARK — LIVE CAPTURE</div>
-                <div style={{width:8,height:8,borderRadius:'50%',background:'#bb88ff',boxShadow:'0 0 6px #bb88ff',animation:'pulse 1s infinite'}}/>
+        {/* ── CENTRE — Work Area ───────────────────────────── */}
+        <div style={{display:'flex',flexDirection:'column',overflow:'hidden',background:BG}}>
+
+          {/* Tool Launcher (always visible at top of work area) */}
+          <div style={{padding:'10px 12px',borderBottom:`1px solid ${BORDER}`,overflowY:'auto',maxHeight:'50%'}}>
+            <ToolLauncher
+              runningTools={tools.filter(t=>t.status===STATUS.RUNNING).map(t=>t.id)}
+              onAskAI={(prompt) => setAiPrompt(prompt)}
+              onShowAI={() => setShowAI(true)}
+            />
+          </div>
+
+          {/* AI Assistant (bottom half, shown when toggled) */}
+          <div style={{flex:1,overflow:'hidden',display:'flex',flexDirection:'column'}}>
+            {showAI ? (
+              <AIAssistant
+                onOpenSettings={()=>setShowAISettings(true)}
+                externalPrompt={aiPrompt}
+                onExternalPromptConsumed={()=>setAiPrompt(null)}
+              />
+            ) : (
+              <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',flexDirection:'column',gap:12,color:'#1a2840'}}>
+                <div style={{fontSize:36}}>🧠</div>
+                <div style={{fontFamily:'monospace',fontSize:11,color:'#334455'}}>AI Assistant hidden</div>
+                <button onClick={()=>setShowAI(true)} style={{background:'#001208',border:'1px solid #00ff8844',color:'#00ff88',padding:'6px 16px',borderRadius:4,cursor:'pointer',fontSize:10,fontFamily:'monospace',letterSpacing:1}}>
+                  SHOW AI ASSISTANT
+                </button>
               </div>
-              <div ref={pktRef} style={{height:200,overflowY:'auto',padding:8,fontSize:10,fontFamily:'monospace'}}>
+            )}
+          </div>
+        </div>
+
+        {/* ── RIGHT SIDEBAR — Logs & Status ───────────────── */}
+        <div style={{background:'#070a14',borderLeft:`1px solid ${BORDER}`,display:'flex',flexDirection:'column',overflow:'hidden'}}>
+
+          {/* Wireshark live capture */}
+          {wireshark && (
+            <div style={{borderBottom:`1px solid #bb88ff22`,flexShrink:0}}>
+              <div style={{background:'#0a0618',padding:'6px 12px',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                <div style={{fontSize:9,color:'#bb88ff',letterSpacing:2,fontFamily:'monospace'}}>📡 WIRESHARK</div>
+                <div style={{width:6,height:6,borderRadius:'50%',background:'#bb88ff',boxShadow:'0 0 5px #bb88ff',animation:'pulse 1s infinite'}}/>
+              </div>
+              <div ref={pktRef} style={{height:160,overflowY:'auto',padding:8,fontSize:9,fontFamily:'monospace'}}>
                 {packets.map(p=>(
-                  <div key={p.id} style={{color:p.suspicious?'#ffaa00':'#00cfff',marginBottom:2,opacity:0.9}}>
+                  <div key={p.id} style={{color:p.suspicious?'#ffaa00':'#00cfff',marginBottom:2}}>
                     <span style={{color:'#334455'}}>{p.time} </span>
-                    <span style={{color:p.suspicious?'#ff8800':'#00cfff'}}>[{p.type}]</span>
-                    <span style={{color:'#9aacbc'}}> {p.src} → {p.dst} </span>
-                    <span style={{color:'#445566'}}>{p.size}B</span>
+                    <span style={{color:p.suspicious?'#ff8800':'#2288aa'}}>[{p.type}]</span>
+                    <span style={{color:'#556677'}}> {p.src}→{p.dst}</span>
                     {p.suspicious && <span style={{color:'#ff8800'}}> ⚠</span>}
                   </div>
                 ))}
-                {packets.length===0 && <div style={{color:'#334455',textAlign:'center',paddingTop:20}}>Waiting for packets...</div>}
+                {packets.length===0 && <div style={{color:'#1a2840',textAlign:'center',paddingTop:16,fontSize:9}}>Waiting for packets...</div>}
               </div>
             </div>
           )}
 
-          {/* Tool Launcher */}
-          <ToolLauncher
-            runningTools={tools.filter(t=>t.status===STATUS.RUNNING).map(t=>t.id)}
-            onAskAI={(prompt) => setAiPrompt(prompt)}
-            onShowAI={() => setShowAI(true)}
-          />
-
-          {/* System log */}
-          <div style={{background:BG2,border:`1px solid ${BORDER}`,borderRadius:8,overflow:'hidden',flex:1}}>
-            <div style={{background:'#080c18',padding:'8px 14px',borderBottom:`1px solid ${BORDER}`,display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-              <div style={{fontSize:11,color:'#00ff88',letterSpacing:2}}>SYSTEM LOG</div>
-              <button onClick={()=>setLogs([])} style={{background:'transparent',border:`1px solid ${BORDER}`,color:'#445566',padding:'2px 8px',borderRadius:4,cursor:'pointer',fontSize:9,letterSpacing:1}}>CLEAR</button>
+          {/* System log — takes remaining height */}
+          <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden'}}>
+            <div style={{background:'#080c18',padding:'6px 12px',borderBottom:`1px solid ${BORDER}`,display:'flex',justifyContent:'space-between',alignItems:'center',flexShrink:0}}>
+              <div style={{fontSize:9,color:'#00ff88',letterSpacing:2,fontFamily:'monospace'}}>SYSTEM LOG</div>
+              <button onClick={()=>setLogs([])} style={{background:'transparent',border:`1px solid ${BORDER}`,color:'#334455',padding:'2px 6px',borderRadius:3,cursor:'pointer',fontSize:8,letterSpacing:1}}>CLEAR</button>
             </div>
-            <div ref={logRef} style={{height:380,overflowY:'auto',padding:10,fontSize:10,lineHeight:1.8}}>
+            <div ref={logRef} style={{flex:1,overflowY:'auto',padding:8,fontSize:9,lineHeight:1.8,fontFamily:'monospace'}}>
               {logs.map((l,i)=>(
-                <div key={i} style={{color:l.includes('[OK]')?'#00ff88':l.includes('[STOP]')?'#ff4466':l.includes('[RUN]')?'#00cfff':l.includes('[INSTALL]')?'#ffaa00':'#445566'}}>
+                <div key={i} style={{color:l.includes('[OK]')?'#00ff88':l.includes('[STOP]')?'#ff4466':l.includes('[RUN]')?'#00cfff':l.includes('[INSTALL]')?'#ffaa00':l.includes('[WS]')?'#bb88ff':'#334455',wordBreak:'break-all'}}>
                   {l}
                 </div>
               ))}
             </div>
           </div>
+
+          {/* Stats strip */}
+          <div style={{borderTop:`1px solid ${BORDER}`,padding:'6px 10px',display:'flex',justifyContent:'space-around',flexShrink:0}}>
+            {[['RUN','#00cfff',counts.running],['OK','#00ff88',counts.installed],['WAIT','#ffaa00',counts.pending],['ERR','#ff4466',counts.failed]].map(([l,c,v])=>(
+              <div key={l} style={{textAlign:'center'}}>
+                <div style={{fontSize:13,fontWeight:700,color:c,fontFamily:'monospace'}}>{v}</div>
+                <div style={{fontSize:7,color:'#334455',letterSpacing:1}}>{l}</div>
+              </div>
+            ))}
+          </div>
         </div>
       </div>
-
-      {/* AI ASSISTANT PANEL */}
-      {showAI && (
-        <div style={{padding:'0 16px 16px',maxWidth:1400,margin:'0 auto'}}>
-          <AIAssistant
-            onOpenSettings={()=>setShowAISettings(true)}
-            externalPrompt={aiPrompt}
-            onExternalPromptConsumed={()=>setAiPrompt(null)}
-          />
-        </div>
-      )}
 
       {/* THREAT INTELLIGENCE FEED */}
       <ThreatFeed />
