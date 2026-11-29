@@ -6,6 +6,7 @@ import AIProviderSettings from './AIProvider';
 import TelegramConnect, { sendTelegram, loadTelegramConfig, TG } from './TelegramConnect';
 import HelpFeedback from './HelpFeedback';
 import InstallGuide from './InstallGuide';
+import ToolLauncher from './ToolLauncher';
 
 const TOOLS = [
   { id: 'hermes',     name: 'Hermes Agent',    icon: '🧠', cat: 'CORE',    color: '#00ff88', desc: 'Self-improving AI agent by Nous Research' },
@@ -52,6 +53,7 @@ export default function App() {
   const [showTelegram, setShowTelegram] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showInstall, setShowInstall] = useState(false);
+  const [aiPrompt, setAiPrompt] = useState(null);
   const tgCfg = loadTelegramConfig();
   const logRef = useRef(null);
   const pktRef = useRef(null);
@@ -414,6 +416,13 @@ export default function App() {
             </div>
           )}
 
+          {/* Tool Launcher */}
+          <ToolLauncher
+            runningTools={tools.filter(t=>t.status===STATUS.RUNNING).map(t=>t.id)}
+            onAskAI={(prompt) => setAiPrompt(prompt)}
+            onShowAI={() => setShowAI(true)}
+          />
+
           {/* System log */}
           <div style={{background:BG2,border:`1px solid ${BORDER}`,borderRadius:8,overflow:'hidden',flex:1}}>
             <div style={{background:'#080c18',padding:'8px 14px',borderBottom:`1px solid ${BORDER}`,display:'flex',justifyContent:'space-between',alignItems:'center'}}>
@@ -434,7 +443,11 @@ export default function App() {
       {/* AI ASSISTANT PANEL */}
       {showAI && (
         <div style={{padding:'0 16px 16px',maxWidth:1400,margin:'0 auto'}}>
-          <AIAssistant onOpenSettings={()=>setShowAISettings(true)} />
+          <AIAssistant
+            onOpenSettings={()=>setShowAISettings(true)}
+            externalPrompt={aiPrompt}
+            onExternalPromptConsumed={()=>setAiPrompt(null)}
+          />
         </div>
       )}
 

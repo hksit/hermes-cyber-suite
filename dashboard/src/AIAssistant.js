@@ -40,7 +40,7 @@ const QUICK_PROMPTS = [
   { label: '🌐 Web app testing', text: 'What are the OWASP Top 10 and how do I test for them? Map to VU23222.' },
 ];
 
-export default function AIAssistant({ onOpenSettings }) {
+export default function AIAssistant({ onOpenSettings, externalPrompt, onExternalPromptConsumed }) {
   const [messages, setMessages] = useState([
     {
       role: 'assistant',
@@ -59,6 +59,15 @@ export default function AIAssistant({ onOpenSettings }) {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages]);
+
+  // Accept external prompts from Tool Launcher
+  useEffect(() => {
+    if (externalPrompt) {
+      send(externalPrompt);
+      onExternalPromptConsumed && onExternalPromptConsumed();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [externalPrompt]);
 
   const send = async (text) => {
     const msg = (text || input).trim();
