@@ -206,6 +206,7 @@ export default function App() {
   const [showTelegram, setShowTelegram] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showInstall, setShowInstall] = useState(false);
+  const [showThreatFeed, setShowThreatFeed] = useState(false);
   const [aiPrompt, setAiPrompt] = useState(null);
   const [workTab, setWorkTab] = useState('jobs'); // 'jobs' | 'launcher' | 'ai'
 
@@ -563,6 +564,9 @@ export default function App() {
           <button onClick={installAll} style={{background:'linear-gradient(135deg,#00ff88,#00aa55)',border:'none',color:'#001a0a',padding:'6px 14px',borderRadius:4,cursor:'pointer',fontSize:11,fontWeight:700,letterSpacing:1}}>
             ⚡ INSTALL ALL
           </button>
+          <button onClick={()=>setShowThreatFeed(v=>!v)} style={{background:showThreatFeed?'#1a0a00':'#0a0f1e',border:`1px solid ${showThreatFeed?'#ff4466':'#445566'}`,color:showThreatFeed?'#ff4466':'#445566',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}}>
+            🛡 {showThreatFeed?'HIDE CVEs':'LIVE CVEs'}
+          </button>
           <button onClick={()=>setShowReport(r=>!r)} style={{background:showReport?'#1a0820':'#100a20',border:`1px solid ${showReport?'#ff88cc':'#7c4dff'}`,color:showReport?'#ff88cc':'#b39ddb',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}}>
             📋 {showReport?'HIDE REPORT':'GENERATE REPORT'}
           </button>
@@ -663,71 +667,85 @@ export default function App() {
         </div>
       )}
 
-      {/* ══ 3-COLUMN LAYOUT ══════════════════════════════════════ */}
-      <div style={{display:'grid',gridTemplateColumns:'88px 1fr 300px',gap:0,height:'calc(100vh - 120px)',overflow:'hidden'}}>
+      {/* ══ 2-COLUMN LAYOUT: tool list | work area ══════════════ */}
+      <div style={{display:'grid',gridTemplateColumns:'200px 1fr',gap:0,height:'calc(100vh - 120px)',overflow:'hidden'}}>
 
-        {/* ── LEFT SIDEBAR — Tool Strip ────────────────────── */}
+        {/* ── LEFT SIDEBAR — Tool List 200px ───────────────── */}
         <div style={{background:'#07090f',borderRight:`2px solid ${BORDER}`,display:'flex',flexDirection:'column',overflow:'hidden'}}>
-          {/* Category filter */}
-          <div style={{padding:'6px 4px',borderBottom:`1px solid ${BORDER}`,display:'flex',flexWrap:'wrap',gap:3,justifyContent:'center'}}>
-            {[['ALL','#556677'],['RECON','#00cfff'],['EXPLOIT','#ff4466'],['WEB','#ffaa00'],['WIRELESS','#bb88ff'],['SKILLS','#00ff88']].map(([c,col])=>(
-              <button key={c} onClick={()=>setCat(c)} title={c} style={{
-                fontSize:7,padding:'2px 5px',borderRadius:3,border:`1px solid ${cat===c?col:col+'33'}`,
-                background: cat===c ? col+'22' : 'transparent',
-                color: cat===c ? col : col+'66',
-                cursor:'pointer',letterSpacing:0.5,fontFamily:'monospace',
-              }}>{c}</button>
-            ))}
+
+          {/* Header */}
+          <div style={{padding:'8px 10px',borderBottom:`1px solid ${BORDER}`,flexShrink:0}}>
+            <div style={{fontSize:9,color:'#445566',letterSpacing:2,fontFamily:'monospace',marginBottom:6}}>SELECT TOOL</div>
+            {/* Category filter */}
+            <div style={{display:'flex',flexWrap:'wrap',gap:3}}>
+              {[['ALL','#556677'],['RECON','#00cfff'],['EXPLOIT','#ff4466'],['WEB','#ffaa00'],['WIRELESS','#bb88ff'],['SKILLS','#00ff88']].map(([c,col])=>(
+                <button key={c} onClick={()=>setCat(c)} style={{
+                  fontSize:7,padding:'2px 6px',borderRadius:3,
+                  border:`1px solid ${cat===c?col:col+'33'}`,
+                  background: cat===c ? col+'22' : 'transparent',
+                  color: cat===c ? col : col+'55',
+                  cursor:'pointer',letterSpacing:0.5,fontFamily:'monospace',
+                }}>{c}</button>
+              ))}
+            </div>
           </div>
 
-          {/* Tool buttons — scrollable */}
-          <div style={{flex:1,overflowY:'auto',padding:'6px 4px',scrollbarWidth:'thin',scrollbarColor:'#1a2840 transparent'}}>
+          {/* Tool list — scrollable */}
+          <div style={{flex:1,overflowY:'auto',padding:'6px 8px',scrollbarWidth:'thin',scrollbarColor:'#1a2840 transparent'}}>
             {(cat==='ALL'?tools:tools.filter(t=>t.cat===cat)).map(t=>{
               const isRunning    = t.status===STATUS.RUNNING;
               const isInstalling = t.status===STATUS.INSTALLING;
               const isActive     = activeTool===t.id;
-              const stColor = {[STATUS.PENDING]:'#2a3a4a',[STATUS.INSTALLING]:'#ffaa00',[STATUS.INSTALLED]:'#00ff88',[STATUS.RUNNING]:'#00cfff',[STATUS.FAILED]:'#ff4466'}[t.status];
+              const stColor = {
+                [STATUS.PENDING]:'#2a3a4a',
+                [STATUS.INSTALLING]:'#ffaa00',
+                [STATUS.INSTALLED]:'#00ff88',
+                [STATUS.RUNNING]:'#00cfff',
+                [STATUS.FAILED]:'#ff4466',
+              }[t.status];
               return (
-                <button
-                  key={t.id}
+                <button key={t.id}
                   onClick={()=>{ setActiveTool(isActive?null:t.id); setToolTarget(''); setToolCmdInput(''); }}
-                  title={`${t.name} — ${t.status}`}
                   style={{
-                    width:'100%', marginBottom:4, padding:'6px 4px',
-                    background: isActive ? t.color+'1a' : isRunning ? '#00142a' : '#0a0e1a',
-                    border:`1px solid ${isActive ? t.color : isRunning ? t.color+'55' : '#1a2840'}`,
+                    width:'100%', marginBottom:3, padding:'8px 10px',
+                    background: isActive ? t.color+'18' : '#0a0e1a',
+                    border:`1px solid ${isActive ? t.color : '#1a2840'}`,
                     borderLeft:`3px solid ${isActive ? t.color : stColor}`,
-                    borderRadius:5, cursor:'pointer',
-                    display:'flex',flexDirection:'column',alignItems:'center',gap:2,
-                    boxShadow: isActive ? `0 0 10px ${t.color}22` : 'none',
+                    borderRadius:5, cursor:'pointer', textAlign:'left',
+                    boxShadow: isActive ? `0 0 12px ${t.color}22` : 'none',
                     transition:'all .15s',
                   }}
                 >
-                  <span style={{fontSize:17,lineHeight:1}}>{t.icon}</span>
-                  <span style={{
-                    fontSize:8, color: isActive ? t.color : isRunning ? t.color : '#778899',
-                    fontFamily:'monospace', letterSpacing:0.3, lineHeight:1.2,
-                    maxWidth:76, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap',
-                    textAlign:'center', fontWeight: isActive?700:400,
-                  }}>{t.name}</span>
-                  {/* Status bar */}
-                  <div style={{
-                    width:'80%', height:2, borderRadius:1, marginTop:1,
-                    background: isInstalling
-                      ? `linear-gradient(to right,${t.color} ${t.progress}%,#1a2840 ${t.progress}%)`
-                      : stColor,
-                    boxShadow: isRunning ? `0 0 4px ${stColor}` : 'none',
-                    transition:'background 0.3s',
-                  }}/>
+                  <div style={{display:'flex',alignItems:'center',gap:8}}>
+                    <span style={{fontSize:16,lineHeight:1,flexShrink:0}}>{t.icon}</span>
+                    <div style={{flex:1,minWidth:0}}>
+                      <div style={{
+                        fontSize:10, fontWeight: isActive?700:500,
+                        color: isActive ? t.color : isRunning ? t.color : '#aabbcc',
+                        fontFamily:'monospace', letterSpacing:0.3,
+                        overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap',
+                      }}>{t.name}</div>
+                      <div style={{display:'flex',alignItems:'center',gap:4,marginTop:2}}>
+                        <span style={{fontSize:7,color:stColor,fontFamily:'monospace',letterSpacing:0.5}}>{t.status}</span>
+                        {isInstalling && <span style={{fontSize:7,color:'#ffaa00',fontFamily:'monospace'}}>{t.progress}%</span>}
+                      </div>
+                    </div>
+                    {isActive && <span style={{fontSize:8,color:t.color,flexShrink:0}}>▶</span>}
+                  </div>
+                  {isInstalling && (
+                    <div style={{height:2,background:'#1a2840',borderRadius:1,marginTop:4,overflow:'hidden'}}>
+                      <div style={{height:'100%',width:`${t.progress}%`,background:t.color,transition:'width 0.3s'}}/>
+                    </div>
+                  )}
                 </button>
               );
             })}
           </div>
 
           {/* Install all at bottom */}
-          <div style={{padding:'6px 4px',borderTop:`1px solid ${BORDER}`}}>
+          <div style={{padding:'8px',borderTop:`1px solid ${BORDER}`,flexShrink:0}}>
             <button onClick={()=>tools.filter(t=>t.status===STATUS.PENDING).forEach(t=>install(t.id))}
-              style={{width:'100%',background:'#0a1200',border:'1px solid #ffaa0055',color:'#ffaa00',padding:'5px 4px',borderRadius:4,cursor:'pointer',fontSize:9,letterSpacing:1,fontFamily:'monospace'}}>
+              style={{width:'100%',background:'#0a1200',border:'1px solid #ffaa0055',color:'#ffaa00',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,letterSpacing:1,fontFamily:'monospace'}}>
               ⚡ INSTALL ALL
             </button>
           </div>
@@ -752,6 +770,7 @@ export default function App() {
             {[
               {id:'jobs',    label:'📋 JOB QUEUE',    badge: jobs.length > 0 ? jobs.length : null },
               {id:'launcher',label:'⚡ COMMANDS',      badge: null },
+              {id:'results', label:'📊 RESULTS',       badge: scanResults.length>0?scanResults.length:null },
               {id:'ai',      label:'🧠 AI ASSISTANT', badge: aiPrompt?'●':null },
             ].map(tab=>(
               <button key={tab.id} onClick={()=>{setWorkTab(tab.id);setActiveTool(null);}} style={{
@@ -1400,6 +1419,96 @@ export default function App() {
             </div>
           )}
 
+          {/* ── RESULTS TAB ── */}
+          {!activeTool && workTab==='results' && (
+            <div style={{flex:1,overflow:'hidden',display:'flex',flexDirection:'column'}}>
+              <div style={{padding:'10px 16px',borderBottom:`1px solid ${BORDER}`,display:'flex',justifyContent:'space-between',alignItems:'center',flexShrink:0}}>
+                <div style={{fontSize:11,color:'#00cfff',letterSpacing:2,fontFamily:'monospace',fontWeight:700}}>
+                  📊 SCAN RESULTS HISTORY
+                  {scanResults.length>0 && <span style={{marginLeft:8,background:'#00cfff22',border:'1px solid #00cfff44',borderRadius:10,padding:'1px 8px',fontSize:9}}>{scanResults.length}</span>}
+                </div>
+                {scanResults.length>0 && <button onClick={()=>{setScanResults([]);setSelectedResult(null);}} style={{background:'transparent',border:`1px solid ${BORDER}`,color:'#334455',padding:'3px 8px',borderRadius:3,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>CLEAR ALL</button>}
+              </div>
+              {scanResults.length===0 ? (
+                <div style={{flex:1,display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',color:'#1a2840',fontFamily:'monospace',gap:12}}>
+                  <div style={{fontSize:40,opacity:0.3}}>📊</div>
+                  <div style={{textAlign:'center',lineHeight:2,fontSize:11}}>
+                    No scan results yet.<br/>
+                    <span style={{color:'#334455'}}>Select a tool from the left → set a target → run a command</span>
+                  </div>
+                </div>
+              ) : (
+                <div style={{flex:1,overflowY:'auto',display:'flex',flexDirection:'column',gap:0}}>
+                  {/* Expanded result detail */}
+                  {selectedResult && (() => {
+                    const r = scanResults.find(x=>x.id===selectedResult);
+                    if(!r) return null;
+                    const findings = r.lines.filter(l=>l.startsWith('[+')).length;
+                    const warnings = r.lines.filter(l=>l.startsWith('[!')).length;
+                    return (
+                      <div style={{background:r.color+'08',borderBottom:`2px solid ${r.color}44`,display:'flex',flexDirection:'column',maxHeight:'60%',flexShrink:0}}>
+                        <div style={{padding:'8px 16px',display:'flex',justifyContent:'space-between',alignItems:'center',borderBottom:`1px solid ${r.color}22`,flexShrink:0}}>
+                          <div style={{display:'flex',alignItems:'center',gap:8}}>
+                            <span style={{fontSize:16}}>{r.icon}</span>
+                            <div>
+                              <div style={{fontSize:11,color:r.color,fontFamily:'monospace',fontWeight:700}}>{r.tool} — {r.label}</div>
+                              <div style={{fontSize:9,color:'#445566',fontFamily:'monospace'}}>{r.target} · {r.date} {r.time}</div>
+                            </div>
+                          </div>
+                          <div style={{display:'flex',gap:6,alignItems:'center'}}>
+                            {[['FINDINGS',findings,'#00ff88'],['WARNINGS',warnings,'#ffaa00'],['LINES',r.lines.length,'#00cfff']].map(([lbl,val,col])=>(
+                              <div key={lbl} style={{textAlign:'center',padding:'2px 10px',borderRadius:4,background:col+'11',border:`1px solid ${col}33`}}>
+                                <div style={{fontSize:13,fontWeight:700,color:col,fontFamily:'monospace'}}>{val}</div>
+                                <div style={{fontSize:7,color:'#334455',letterSpacing:1}}>{lbl}</div>
+                              </div>
+                            ))}
+                            <button onClick={()=>setSelectedResult(null)} style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:16,padding:4}}>✕</button>
+                          </div>
+                        </div>
+                        <div style={{flex:1,overflowY:'auto',padding:'10px 16px',fontFamily:'monospace',fontSize:10,lineHeight:1.8,scrollbarWidth:'thin',scrollbarColor:'#1a2840 transparent'}}>
+                          {r.lines.map((line,i)=>(
+                            <div key={i} style={{color:line.startsWith('[+]')?'#00ff88':line.startsWith('[!]')?'#ffaa00':line.startsWith('[*]')?'#00cfff':line.startsWith('$')?r.color:'#445566',wordBreak:'break-all'}}>{line}</div>
+                          ))}
+                        </div>
+                        <div style={{display:'flex',gap:6,padding:'8px 16px',borderTop:`1px solid ${BORDER}`,flexShrink:0}}>
+                          <button onClick={()=>{const prompt=`I ran a ${r.tool} scan on "${r.target}" using: ${r.cmd}\n\nResults:\n${r.lines.join('\n')}\n\nAnalyse: 1) vulnerabilities found 2) severity/risk 3) recommended next steps 4) follow-up scans`;setAiPrompt(prompt);setWorkTab('ai');}} style={{flex:1,background:'#001a0a',border:'1px solid #00ff8855',color:'#00ff88',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace',fontWeight:700}}>🧠 AI ANALYSE</button>
+                          <button onClick={()=>{const blob=new Blob([`HERMES CYBER SUITE — SCAN RESULT\n${'='.repeat(50)}\nTool: ${r.tool}\nTarget: ${r.target}\nCommand: ${r.cmd}\nTime: ${r.date} ${r.time}\n${'='.repeat(50)}\n\n${r.lines.join('\n')}`],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${r.tool}_${r.target.replace(/[^a-z0-9]/gi,'_')}.txt`;a.click();}} style={{flex:1,background:'#0a0f1a',border:`1px solid ${BORDER}`,color:'#445566',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>⬇ SAVE .TXT</button>
+                          <button onClick={()=>{const finding={id:Date.now(),title:`${r.tool} — ${r.target}`,severity:r.lines.some(l=>l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED'))?'CRITICAL':r.lines.some(l=>l.startsWith('[!]'))?'HIGH':'MEDIUM',description:`${r.tool} scan on ${r.target} using: ${r.cmd}`,evidence:r.lines.filter(l=>l.startsWith('[+')||l.startsWith('[!')).join('\n'),recommendation:'Review findings and patch identified vulnerabilities.'};setReportFindings(f=>[...f,finding]);setShowReport(true);}} style={{flex:1,background:'#0a0518',border:'1px solid #7c4dff44',color:'#b39ddb',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>📋 ADD TO REPORT</button>
+                        </div>
+                      </div>
+                    );
+                  })()}
+                  {/* Results list */}
+                  <div style={{overflowY:'auto',scrollbarWidth:'thin',scrollbarColor:'#1a2840 transparent'}}>
+                    {scanResults.map(r=>{
+                      const isSelected=selectedResult===r.id;
+                      const findings=r.lines.filter(l=>l.startsWith('[+')).length;
+                      const warnings=r.lines.filter(l=>l.startsWith('[!')).length;
+                      return (
+                        <div key={r.id} onClick={()=>setSelectedResult(isSelected?null:r.id)} style={{padding:'10px 16px',borderBottom:`1px solid ${BORDER}`,cursor:'pointer',background:isSelected?r.color+'0d':'transparent',borderLeft:`4px solid ${isSelected?r.color:'transparent'}`,transition:'all .15s',display:'flex',alignItems:'center',gap:12}}>
+                          <span style={{fontSize:18,flexShrink:0}}>{r.icon}</span>
+                          <div style={{flex:1,minWidth:0}}>
+                            <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:3}}>
+                              <div style={{fontSize:11,color:r.color,fontFamily:'monospace',fontWeight:700}}>{r.label||r.tool}</div>
+                              <div style={{fontSize:9,color:'#334455',fontFamily:'monospace'}}>{r.time}</div>
+                            </div>
+                            <div style={{fontSize:10,color:'#445566',fontFamily:'monospace',marginBottom:4,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.target} · <span style={{color:'#2a3a4a'}}>{r.cmd.slice(0,60)}</span></div>
+                            <div style={{display:'flex',gap:6}}>
+                              {findings>0&&<span style={{fontSize:8,background:'#00ff8811',border:'1px solid #00ff8822',color:'#00ff88',borderRadius:3,padding:'1px 6px',fontFamily:'monospace'}}>✓ {findings} findings</span>}
+                              {warnings>0&&<span style={{fontSize:8,background:'#ffaa0011',border:'1px solid #ffaa0022',color:'#ffaa00',borderRadius:3,padding:'1px 6px',fontFamily:'monospace'}}>⚠ {warnings} warnings</span>}
+                              {findings===0&&warnings===0&&<span style={{fontSize:8,background:'#1a284011',border:'1px solid #1a284022',color:'#334455',borderRadius:3,padding:'1px 6px',fontFamily:'monospace'}}>clean</span>}
+                            </div>
+                          </div>
+                          <span style={{fontSize:12,color:'#334455',flexShrink:0}}>{isSelected?'▼':'▶'}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* ── AI TAB ── */}
           {!activeTool && workTab==='ai' && (
             <div style={{flex:1,overflow:'hidden',display:'flex',flexDirection:'column'}}>
@@ -1412,175 +1521,10 @@ export default function App() {
           )}
         </div>
 
-        {/* ── RIGHT SIDEBAR — Scan Results History ─────────── */}
-        <div style={{background:'#070a14',borderLeft:`1px solid ${BORDER}`,display:'flex',flexDirection:'column',overflow:'hidden'}}>
-
-          {/* Header */}
-          <div style={{background:'#080c18',padding:'8px 10px',borderBottom:`1px solid ${BORDER}`,display:'flex',justifyContent:'space-between',alignItems:'center',flexShrink:0}}>
-            <div style={{display:'flex',alignItems:'center',gap:6}}>
-              <span style={{fontSize:11}}>📊</span>
-              <div style={{fontSize:9,color:'#00cfff',letterSpacing:2,fontFamily:'monospace',fontWeight:700}}>SCAN RESULTS</div>
-              {scanResults.length>0 && (
-                <div style={{background:'#00cfff22',border:'1px solid #00cfff44',borderRadius:10,padding:'1px 6px',fontSize:8,color:'#00cfff',fontFamily:'monospace'}}>
-                  {scanResults.length}
-                </div>
-              )}
-            </div>
-            {scanResults.length>0 && (
-              <button onClick={()=>{setScanResults([]);setSelectedResult(null);}}
-                style={{background:'transparent',border:`1px solid ${BORDER}`,color:'#334455',padding:'2px 6px',borderRadius:3,cursor:'pointer',fontSize:8,letterSpacing:1,fontFamily:'monospace'}}>
-                CLEAR
-              </button>
-            )}
-          </div>
-
-          {/* Expanded result view */}
-          {selectedResult && (() => {
-            const r = scanResults.find(x=>x.id===selectedResult);
-            if(!r) return null;
-            const findings = r.lines.filter(l=>l.startsWith('[+')).length;
-            const warnings = r.lines.filter(l=>l.startsWith('[!')).length;
-            return (
-              <div style={{flexShrink:0,borderBottom:`1px solid ${BORDER}`,maxHeight:'55%',display:'flex',flexDirection:'column'}}>
-                {/* Result header */}
-                <div style={{background:r.color+'11',padding:'6px 10px',borderBottom:`1px solid ${r.color}22`,display:'flex',justifyContent:'space-between',alignItems:'center',flexShrink:0}}>
-                  <div style={{display:'flex',alignItems:'center',gap:6}}>
-                    <span style={{fontSize:12}}>{r.icon}</span>
-                    <div>
-                      <div style={{fontSize:9,color:r.color,fontFamily:'monospace',fontWeight:700}}>{r.tool}</div>
-                      <div style={{fontSize:8,color:'#445566',fontFamily:'monospace'}}>{r.target} · {r.time}</div>
-                    </div>
-                  </div>
-                  <button onClick={()=>setSelectedResult(null)}
-                    style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:12,lineHeight:1,padding:2}}>✕</button>
-                </div>
-                {/* Stats row */}
-                <div style={{display:'flex',gap:0,borderBottom:`1px solid ${BORDER}`,flexShrink:0}}>
-                  {[['FINDINGS',findings,'#00ff88'],['WARNINGS',warnings,'#ffaa00'],['LINES',r.lines.length,'#00cfff']].map(([lbl,val,col])=>(
-                    <div key={lbl} style={{flex:1,padding:'4px 0',textAlign:'center',borderRight:`1px solid ${BORDER}`}}>
-                      <div style={{fontSize:11,fontWeight:700,color:col,fontFamily:'monospace'}}>{val}</div>
-                      <div style={{fontSize:7,color:'#334455',letterSpacing:1}}>{lbl}</div>
-                    </div>
-                  ))}
-                </div>
-                {/* Output lines */}
-                <div style={{flex:1,overflowY:'auto',padding:8,fontFamily:'monospace',fontSize:8,lineHeight:1.7,scrollbarWidth:'thin',scrollbarColor:'#1a2840 transparent'}}>
-                  {r.lines.map((line,i)=>(
-                    <div key={i} style={{
-                      color: line.startsWith('[+]')?'#00ff88': line.startsWith('[!]')?'#ffaa00': line.startsWith('[*]')?'#00cfff': line.startsWith('$')?r.color: '#445566',
-                      wordBreak:'break-all',
-                    }}>{line}</div>
-                  ))}
-                </div>
-                {/* Action buttons */}
-                <div style={{display:'flex',gap:4,padding:'6px 8px',borderTop:`1px solid ${BORDER}`,flexShrink:0}}>
-                  {/* AI Analysis button */}
-                  <button
-                    onClick={()=>{
-                      const prompt = `I ran a ${r.tool} scan on target "${r.target}" using the command: ${r.cmd}\n\nHere are the results:\n\n${r.lines.join('\n')}\n\nPlease analyze these results and tell me:\n1. What vulnerabilities or security issues were found?\n2. What is the severity/risk level?\n3. What are the recommended next steps?\n4. Are there any follow-up scans I should run?`;
-                      setAiPrompt(prompt);
-                      setActiveTool(null);
-                      setWorkTab('ai');
-                    }}
-                    style={{flex:1,background:'#0a1200',border:'1px solid #00ff8855',color:'#00ff88',padding:'5px 4px',borderRadius:4,cursor:'pointer',fontSize:8,letterSpacing:0.5,fontFamily:'monospace',fontWeight:700}}>
-                    🧠 AI ANALYSE
-                  </button>
-                  {/* Save .txt */}
-                  <button
-                    onClick={()=>{
-                      const blob = new Blob([`HERMES CYBER SUITE — SCAN RESULT\n${'='.repeat(50)}\nTool:    ${r.tool}\nTarget:  ${r.target}\nCommand: ${r.cmd}\nTime:    ${r.date} ${r.time}\n${'='.repeat(50)}\n\n${r.lines.join('\n')}`], {type:'text/plain'});
-                      const a = document.createElement('a');
-                      a.href = URL.createObjectURL(blob);
-                      a.download = `${r.tool}_${r.target.replace(/[^a-z0-9]/gi,'_')}_${r.date.replace(/\//g,'-')}.txt`;
-                      a.click();
-                    }}
-                    style={{flex:1,background:'#0a0f1a',border:`1px solid ${BORDER}`,color:'#445566',padding:'5px 4px',borderRadius:4,cursor:'pointer',fontSize:8,letterSpacing:0.5,fontFamily:'monospace'}}>
-                    ⬇ SAVE .TXT
-                  </button>
-                  {/* Add to report */}
-                  <button
-                    onClick={()=>{
-                      const finding = {
-                        id: Date.now(),
-                        title: `${r.tool} — ${r.target}`,
-                        severity: r.lines.some(l=>l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED'))?'CRITICAL': r.lines.some(l=>l.includes('[!]'))?'HIGH':'MEDIUM',
-                        description: `${r.tool} scan on ${r.target} using: ${r.cmd}`,
-                        evidence: r.lines.filter(l=>l.startsWith('[+')||l.startsWith('[!')).join('\n'),
-                        recommendation:'Review findings and patch identified vulnerabilities.',
-                      };
-                      setReportFindings(f=>[...f, finding]);
-                      setShowReport(true);
-                      addLog(`[REPORT] Added ${r.tool} finding for ${r.target}`);
-                    }}
-                    style={{flex:1,background:'#0a0518',border:'1px solid #7c4dff44',color:'#b39ddb',padding:'5px 4px',borderRadius:4,cursor:'pointer',fontSize:8,letterSpacing:0.5,fontFamily:'monospace'}}>
-                    📋 REPORT
-                  </button>
-                </div>
-              </div>
-            );
-          })()}
-
-          {/* Results list */}
-          <div style={{flex:1,overflowY:'auto',scrollbarWidth:'thin',scrollbarColor:'#1a2840 transparent'}}>
-            {scanResults.length===0 ? (
-              <div style={{padding:20,textAlign:'center'}}>
-                <div style={{fontSize:28,marginBottom:10,opacity:0.3}}>📊</div>
-                <div style={{fontSize:9,color:'#1a2840',fontFamily:'monospace',lineHeight:1.8}}>
-                  No scans yet.<br/>
-                  Select a tool →<br/>
-                  Set a target →<br/>
-                  Run a command
-                </div>
-              </div>
-            ) : scanResults.map(r=>{
-              const isSelected = selectedResult===r.id;
-              const findings = r.lines.filter(l=>l.startsWith('[+')).length;
-              const warnings = r.lines.filter(l=>l.startsWith('[!')).length;
-              return (
-                <div key={r.id}
-                  onClick={()=>setSelectedResult(isSelected?null:r.id)}
-                  style={{
-                    padding:'8px 10px',
-                    borderBottom:`1px solid ${BORDER}`,
-                    cursor:'pointer',
-                    background: isSelected ? r.color+'0d' : 'transparent',
-                    borderLeft:`3px solid ${isSelected?r.color:'transparent'}`,
-                    transition:'all .15s',
-                  }}
-                >
-                  <div style={{display:'flex',alignItems:'center',gap:6,marginBottom:4}}>
-                    <span style={{fontSize:11}}>{r.icon}</span>
-                    <div style={{flex:1,minWidth:0}}>
-                      <div style={{fontSize:9,color:r.color,fontFamily:'monospace',fontWeight:700,letterSpacing:0.5}}>{r.label||r.tool}</div>
-                      <div style={{fontSize:8,color:'#445566',fontFamily:'monospace',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{r.target||'—'}</div>
-                    </div>
-                    <div style={{fontSize:7,color:'#334455',fontFamily:'monospace',textAlign:'right',flexShrink:0}}>
-                      {r.time}
-                    </div>
-                  </div>
-                  <div style={{display:'flex',gap:6}}>
-                    {findings>0 && <span style={{fontSize:7,background:'#00ff8811',border:'1px solid #00ff8822',color:'#00ff88',borderRadius:3,padding:'1px 5px',fontFamily:'monospace'}}>+{findings} found</span>}
-                    {warnings>0 && <span style={{fontSize:7,background:'#ffaa0011',border:'1px solid #ffaa0022',color:'#ffaa00',borderRadius:3,padding:'1px 5px',fontFamily:'monospace'}}>⚠{warnings} warn</span>}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Stats strip */}
-          <div style={{borderTop:`1px solid ${BORDER}`,padding:'6px 10px',display:'flex',justifyContent:'space-around',flexShrink:0}}>
-            {[['RUN','#00cfff',counts.running],['OK','#00ff88',counts.installed],['WAIT','#ffaa00',counts.pending],['ERR','#ff4466',counts.failed]].map(([l,c,v])=>(
-              <div key={l} style={{textAlign:'center'}}>
-                <div style={{fontSize:13,fontWeight:700,color:c,fontFamily:'monospace'}}>{v}</div>
-                <div style={{fontSize:7,color:'#334455',letterSpacing:1}}>{l}</div>
-              </div>
-            ))}
-          </div>
-        </div>
       </div>
 
-      {/* THREAT INTELLIGENCE FEED */}
-      <ThreatFeed />
+      {/* THREAT INTELLIGENCE FEED — collapsible, hidden by default */}
+      {showThreatFeed && <ThreatFeed />}
 
       {/* REPORT PANEL */}
       {showReport && (
