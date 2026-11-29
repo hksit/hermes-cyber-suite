@@ -50,6 +50,8 @@ export default function App() {
   const [lastUpdated, setLastUpdated] = useState(localStorage.getItem('hermes_last_update') || null);
   const [toast, setToast] = useState(null); // { msg, color }
   const [showAI, setShowAI] = useState(false);
+  const [updateAvailable, setUpdateAvailable] = useState(null); // { latestCommit, latestDate, changelog }
+  const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const [showAISettings, setShowAISettings] = useState(false);
   const [showTelegram, setShowTelegram] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -339,6 +341,40 @@ export default function App() {
   useEffect(()=>{ if(logRef.current) logRef.current.scrollTop=logRef.current.scrollHeight; },[logs]);
   useEffect(()=>{ if(pktRef.current) pktRef.current.scrollTop=pktRef.current.scrollHeight; },[packets]);
 
+  // ── Startup auto-update check ──────────────────────────────
+  useEffect(()=>{
+    const checkForUpdate = async () => {
+      try {
+        // Load local version
+        const localRes = await fetch('/version.json');
+        if (!localRes.ok) return;
+        const local = await localRes.json();
+
+        // Check GitHub for latest commit
+        const ghRes = await fetch('https://api.github.com/repos/hksit/hermes-cyber-suite/commits/main');
+        if (!ghRes.ok) return;
+        const gh = await ghRes.json();
+        const latestCommit = gh.sha?.slice(0,7);
+        const latestDate = gh.commit?.author?.date?.slice(0,10);
+        const latestMsg = gh.commit?.message?.split('\n')[0];
+
+        // Compare — if local commit doesn't match latest, show banner
+        if (latestCommit && local.commit && latestCommit !== local.commit) {
+          setUpdateAvailable({ latestCommit, latestDate, latestMsg, localCommit: local.commit, localVersion: local.version });
+          addLog(`[UPDATE] New version available: ${latestCommit} (you have ${local.commit})`);
+        } else {
+          addLog(`[SYS] Dashboard is up to date (${local.commit || local.version})`);
+        }
+      } catch(e) {
+        // Offline or rate-limited — silent fail
+      }
+    };
+    // Delay 2s so dashboard loads first
+    const t = setTimeout(checkForUpdate, 2000);
+    return () => clearTimeout(t);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const visible = cat==='ALL'?tools:tools.filter(t=>t.cat===cat);
   const counts = {
     installed: tools.filter(t=>t.status===STATUS.INSTALLED||t.status===STATUS.RUNNING).length,
@@ -435,6 +471,37 @@ export default function App() {
           </button>
         </div>
       </div>
+      {/* ── Auto-update banner ── */}
+      {updateAvailable && !updateBannerDismissed && (
+        <div style={{background:'#0a1200',borderBottom:`2px solid #00ff88`,padding:'10px 20px',display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
+          <span style={{fontSize:16}}>⬆️</span>
+          <div style={{flex:1}}>
+            <div style={{fontSize:11,color:'#00ff88',fontWeight:700,fontFamily:'monospace',letterSpacing:1}}>
+              UPDATE AVAILABLE — v{updateAvailable.localVersion} → commit {updateAvailable.latestCommit} ({updateAvailable.latestDate})
+            </div>
+            <div style={{fontSize:10,color:'#445566',fontFamily:'monospace',marginTop:2}}>
+              {updateAvailable.latestMsg}
+            </div>
+          </div>
+          <div style={{background:'#001a00',border:'1px solid #00ff8844',borderRadius:6,padding:'8px 14px',fontFamily:'monospace',fontSize:10}}>
+            <div style={{color:'#334455',marginBottom:4,letterSpacing:1,fontSize:9}}>RUN IN YOUR TERMINAL:</div>
+            <div style={{color:'#00ff88'}}>
+              <span style={{color:'#334455'}}>Linux/Mac/WSL: </span>bash update.sh
+            </div>
+            <div style={{color:'#00cfff'}}>
+              <span style={{color:'#334455'}}>Windows:       </span>double-click update.bat
+            </div>
+            <div style={{color:'#778899',marginTop:4,fontSize:9}}>
+              — or — <span style={{color:'#ffaa00'}}>cd hermes-cyber-suite && git pull && npm install --prefix dashboard && npm start --prefix dashboard</span>
+            </div>
+          </div>
+          <button onClick={()=>setUpdateBannerDismissed(true)}
+            style={{background:'transparent',border:'1px solid #334455',color:'#334455',padding:'4px 10px',borderRadius:4,cursor:'pointer',fontSize:10,fontFamily:'monospace',flexShrink:0}}>
+            ✕ dismiss
+          </button>
+        </div>
+      )}
+
       {/* Last updated chip */}
       {lastUpdated && (
         <div style={{background:'#090d18',borderBottom:`1px solid ${BORDER}`,padding:'3px 20px',display:'flex',alignItems:'center',gap:8}}>

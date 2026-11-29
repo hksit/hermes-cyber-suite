@@ -1,0 +1,14 @@
+{
+  "version": "1.4.0",
+  "commit": "6f1338a",
+  "date": "2026-11-29",
+  "changelog": [
+    "Command Library: 15 preset commands per tool with one-click queue",
+    "Job Queue: add, run, save and AI-analyse scan jobs",
+    "3-column layout: tools sidebar | work area | logs sidebar",
+    "Running tools collapse to compact status bar",
+    "Tool Launcher: quick action buttons per running tool",
+    "Windows WSL2 install guide",
+    "Help & Feedback panel"
+  ]
+}
