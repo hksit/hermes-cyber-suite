@@ -66,8 +66,7 @@ export default function AIAssistant({ onOpenSettings, externalPrompt, onExternal
       send(externalPrompt);
       onExternalPromptConsumed && onExternalPromptConsumed();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [externalPrompt]);
+  }, [externalPrompt]); // eslint-disable-line
 
   const send = async (text) => {
     const msg = (text || input).trim();

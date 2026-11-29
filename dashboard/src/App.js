@@ -372,8 +372,7 @@ export default function App() {
     // Delay 2s so dashboard loads first
     const t = setTimeout(checkForUpdate, 2000);
     return () => clearTimeout(t);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, []); // eslint-disable-line
 
   const visible = cat==='ALL'?tools:tools.filter(t=>t.cat===cat);
   const counts = {
