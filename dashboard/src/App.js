@@ -209,6 +209,7 @@ export default function App() {
   const [showThreatFeed, setShowThreatFeed] = useState(false);
   const [aiPrompt, setAiPrompt] = useState(null);
   const [workTab, setWorkTab] = useState('jobs'); // 'jobs' | 'launcher' | 'ai'
+  const [sidebarOpen, setSidebarOpen] = useState(false); // slide-out tool panel
 
   // ── Job Queue ─────────────────────────────────────────────
   const JOB_STATUS = { QUEUED:'QUEUED', RUNNING:'RUNNING', DONE:'DONE', FAILED:'FAILED' };
@@ -539,142 +540,217 @@ export default function App() {
   }[s]||'#445566');
 
   return (
-    <div style={{background:BG,minHeight:'100vh',fontFamily:'monospace',color:'#c8d8e8'}}>
-      {/* Header */}
-      <div style={{background:BG2,borderBottom:`1px solid ${BORDER}`,padding:'10px 20px',display:'flex',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',gap:10}}>
-        <div style={{display:'flex',alignItems:'center',gap:12}}>
-          <div style={{width:36,height:36,background:'linear-gradient(135deg,#00ff88,#00cfff)',borderRadius:8,display:'flex',alignItems:'center',justifyContent:'center',fontSize:18}}>⚡</div>
+    <div style={{background:BG,height:'100vh',fontFamily:'monospace',color:'#c8d8e8',display:'flex',flexDirection:'column',overflow:'hidden'}}>
+      {/* ── COMPACT TOP BAR ── */}
+      <div style={{background:'#060810',borderBottom:`1px solid #0f1e30`,padding:'0 16px',height:48,display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0}}>
+        {/* Brand */}
+        <div style={{display:'flex',alignItems:'center',gap:10}}>
+          <div style={{width:28,height:28,background:'linear-gradient(135deg,#00ff88,#00cfff)',borderRadius:6,display:'flex',alignItems:'center',justifyContent:'center',fontSize:14,flexShrink:0}}>⚡</div>
           <div>
-            <div style={{fontSize:13,fontWeight:700,color:'#00ff88',letterSpacing:3}}>HERMES AGENT</div>
-            <div style={{fontSize:9,color:'#334455',letterSpacing:3}}>CYBERSECURITY CONTROL CENTER</div>
+            <div style={{fontSize:11,fontWeight:700,color:'#00ff88',letterSpacing:3,lineHeight:1}}>HERMES AGENT</div>
+            <div style={{fontSize:7,color:'#223344',letterSpacing:2}}>CYBERSECURITY CONTROL CENTER</div>
           </div>
         </div>
-        <div style={{display:'flex',gap:20}}>
+
+        {/* Status pills */}
+        <div style={{display:'flex',gap:6,alignItems:'center'}}>
           {[['INSTALLED','#00ff88',counts.installed],['PENDING','#ffaa00',counts.pending],['RUNNING','#00cfff',counts.running],['FAILED','#ff4466',counts.failed]].map(([l,c,v])=>(
-            <div key={l} style={{textAlign:'center'}}>
-              <div style={{fontSize:20,fontWeight:700,color:c}}>{v}</div>
-              <div style={{fontSize:9,color:'#445566'}}>{l}</div>
+            <div key={l} style={{display:'flex',alignItems:'center',gap:4,background:`${c}11`,border:`1px solid ${c}33`,borderRadius:4,padding:'2px 8px'}}>
+              <span style={{fontSize:12,fontWeight:700,color:c,lineHeight:1}}>{v}</span>
+              <span style={{fontSize:7,color:`${c}99`,letterSpacing:1}}>{l}</span>
             </div>
           ))}
         </div>
-        <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
-          <button onClick={toggleWireshark} style={{background:wireshark?'#1a0030':'#001520',border:`1px solid ${wireshark?'#bb88ff':'#00cfff'}`,color:wireshark?'#bb88ff':'#00cfff',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}}>
-            {wireshark?'■ STOP WIRESHARK':'📡 START WIRESHARK'}
-          </button>
-          <button onClick={installAll} style={{background:'linear-gradient(135deg,#00ff88,#00aa55)',border:'none',color:'#001a0a',padding:'6px 14px',borderRadius:4,cursor:'pointer',fontSize:11,fontWeight:700,letterSpacing:1}}>
-            ⚡ INSTALL ALL
-          </button>
-          <button onClick={()=>setShowThreatFeed(v=>!v)} style={{background:showThreatFeed?'#1a0a00':'#0a0f1e',border:`1px solid ${showThreatFeed?'#ff4466':'#445566'}`,color:showThreatFeed?'#ff4466':'#445566',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}}>
-            🛡 {showThreatFeed?'HIDE CVEs':'LIVE CVEs'}
-          </button>
-          <button onClick={()=>setShowReport(r=>!r)} style={{background:showReport?'#1a0820':'#100a20',border:`1px solid ${showReport?'#ff88cc':'#7c4dff'}`,color:showReport?'#ff88cc':'#b39ddb',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}}>
-            📋 {showReport?'HIDE REPORT':'GENERATE REPORT'}
-          </button>
-          <button onClick={()=>setWorkTab('ai')} style={{background:workTab==='ai'?'#001a0a':'#001208',border:`1px solid ${workTab==='ai'?'#00ff88':'#00ff8844'}`,color:'#00ff88',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1,fontWeight:700}}>
-            🧠 AI ASSISTANT
-          </button>
-          <button onClick={()=>setShowAISettings(true)} style={{background:'#0a0f1e',border:`1px solid #445566`,color:'#445566',padding:'6px 10px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}} title="AI Provider Settings">
-            ⚙ AI
-          </button>
-          <button onClick={()=>setShowTelegram(true)} style={{
-            background: tgCfg?.enabled ? '#001a2a' : '#0a0f1e',
-            border:`1px solid ${tgCfg?.enabled ? '#2aabee' : '#445566'}`,
-            color: tgCfg?.enabled ? '#2aabee' : '#445566',
-            padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1,
-            display:'flex',alignItems:'center',gap:5,
-          }} title="Connect Telegram">
-            ✈️ {tgCfg?.enabled ? 'TELEGRAM ●' : 'TELEGRAM'}
-          </button>
-          <button onClick={()=>setShowInstall(true)} style={{
-            background:'#060c18',border:`1px solid #00cfff44`,
-            color:'#00cfff',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1,
-          }} title="Installation Guide — Windows / Linux / macOS">
-            🚀 INSTALL
-          </button>
-          <button onClick={()=>setShowHelp(true)} style={{
-            background:'#0a0a06',border:`1px solid #ffd74044`,
-            color:'#ffd740',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1,fontWeight:700,
-          }} title="Help & Feedback — Report bugs, request features">
-            💬 HELP
-          </button>
-          {/* ONE-CLICK UPDATE BUTTON */}
-          <button
-            onClick={runSystemUpdate}
-            disabled={updateState==='updating'||updateState==='checking'}
-            style={{
-              background: updateState==='done'
-                ? 'linear-gradient(135deg,#00ff88,#00cfff)'
-                : updateState==='updating'||updateState==='checking'
-                  ? '#0a1a2a'
-                  : 'linear-gradient(135deg,#00cfff33,#7c4dff33)',
-              border: `1px solid ${updateState==='done'?'#00ff88':'#00cfff'}`,
-              color: updateState==='done'?'#001a0a':'#00cfff',
-              padding:'6px 14px',borderRadius:4,cursor: updateState==='updating'?'wait':'pointer',
-              fontSize:11,fontWeight:700,letterSpacing:1,
-              display:'flex',alignItems:'center',gap:6,
-              opacity: updateState==='updating'?0.7:1,
-            }}
-          >
-            {updateState==='checking'  && <span style={{animation:'spin 1s linear infinite',display:'inline-block'}}>⟳</span>}
-            {updateState==='updating'  && <span style={{animation:'spin 1s linear infinite',display:'inline-block'}}>⟳</span>}
-            {updateState==='done'      && '✅'}
-            {updateState==='idle'      && '🔄'}
-            {updateState==='error'     && '⚠️'}
-            {updateState==='checking'||updateState==='updating' ? 'UPDATING...' : updateState==='done' ? 'UPDATED!' : '1-CLICK UPDATE'}
+
+        {/* Action buttons — compact icon+label */}
+        <div style={{display:'flex',gap:4,alignItems:'center'}}>
+          {[
+            {label:'WIRESHARK', icon:'📡', active:wireshark, color:'#bb88ff', onClick:toggleWireshark},
+            {label:'INSTALL ALL', icon:'⚡', active:false, color:'#00ff88', onClick:installAll, strong:true},
+            {label:showThreatFeed?'HIDE CVEs':'LIVE CVEs', icon:'🛡', active:showThreatFeed, color:'#ff4466', onClick:()=>setShowThreatFeed(v=>!v)},
+            {label:showReport?'HIDE REPORT':'REPORT', icon:'📋', active:showReport, color:'#b39ddb', onClick:()=>setShowReport(r=>!r)},
+            {label:'AI', icon:'🧠', active:workTab==='ai', color:'#00ff88', onClick:()=>setWorkTab('ai')},
+            {label:'⚙', icon:'', active:false, color:'#445566', onClick:()=>setShowAISettings(true), iconOnly:true},
+            {label:tgCfg?.enabled?'TG ●':'TELEGRAM', icon:'✈️', active:tgCfg?.enabled, color:'#2aabee', onClick:()=>setShowTelegram(true)},
+            {label:'INSTALL', icon:'🚀', active:false, color:'#00cfff', onClick:()=>setShowInstall(true)},
+            {label:'HELP', icon:'💬', active:false, color:'#ffd740', onClick:()=>setShowHelp(true)},
+          ].map((b,i)=>(
+            <button key={i} onClick={b.onClick} title={b.label} style={{
+              background: b.strong ? `linear-gradient(135deg,${b.color}cc,${b.color}88)` : b.active ? `${b.color}18` : 'transparent',
+              border:`1px solid ${b.active||b.strong ? b.color : b.color+'33'}`,
+              color: b.strong ? '#001a0a' : b.color,
+              padding:'4px 8px',borderRadius:4,cursor:'pointer',fontSize:9,
+              letterSpacing:0.8,fontWeight:b.strong?700:400,
+              display:'flex',alignItems:'center',gap:3,
+              whiteSpace:'nowrap',
+            }}>
+              {b.icon && <span style={{fontSize:11}}>{b.icon}</span>}
+              {!b.iconOnly && <span>{b.label}</span>}
+            </button>
+          ))}
+          {/* 1-Click Update */}
+          <button onClick={runSystemUpdate} disabled={updateState==='updating'||updateState==='checking'} style={{
+            background: updateState==='done' ? 'linear-gradient(135deg,#00ff88,#00cfff)' : updateState==='updating'||updateState==='checking' ? '#0a1a2a' : 'transparent',
+            border:`1px solid ${updateState==='done'?'#00ff88':'#00cfff55'}`,
+            color: updateState==='done'?'#001a0a':'#00cfff',
+            padding:'4px 8px',borderRadius:4,cursor:updateState==='updating'?'wait':'pointer',
+            fontSize:9,fontWeight:700,letterSpacing:0.8,
+            display:'flex',alignItems:'center',gap:4,
+            opacity:updateState==='updating'?0.7:1,
+          }}>
+            <span style={{fontSize:10}}>{updateState==='done'?'✅':updateState==='idle'?'🔄':updateState==='error'?'⚠️':'⟳'}</span>
+            <span>{updateState==='checking'||updateState==='updating'?'…':updateState==='done'?'UP TO DATE':'UPDATE'}</span>
           </button>
         </div>
       </div>
-      {/* ── Auto-update banner ── */}
-      {updateAvailable && !updateBannerDismissed && (
-        <div style={{background:'#0a1200',borderBottom:`2px solid #00ff88`,padding:'10px 20px',display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-          <span style={{fontSize:16}}>⬆️</span>
-          <div style={{flex:1}}>
-            <div style={{fontSize:11,color:'#00ff88',fontWeight:700,fontFamily:'monospace',letterSpacing:1}}>
-              UPDATE AVAILABLE — v{updateAvailable.localVersion} → commit {updateAvailable.latestCommit} ({updateAvailable.latestDate})
-            </div>
-            <div style={{fontSize:10,color:'#445566',fontFamily:'monospace',marginTop:2}}>
-              {updateAvailable.latestMsg}
-            </div>
-          </div>
-          <div style={{background:'#001a00',border:'1px solid #00ff8844',borderRadius:6,padding:'8px 14px',fontFamily:'monospace',fontSize:10}}>
-            <div style={{color:'#334455',marginBottom:4,letterSpacing:1,fontSize:9}}>RUN IN YOUR TERMINAL:</div>
-            <div style={{color:'#00ff88'}}>
-              <span style={{color:'#334455'}}>Linux/Mac/WSL: </span>bash update.sh
-            </div>
-            <div style={{color:'#00cfff'}}>
-              <span style={{color:'#334455'}}>Windows:       </span>double-click update.bat
-            </div>
-            <div style={{color:'#778899',marginTop:4,fontSize:9}}>
-              — or — <span style={{color:'#ffaa00'}}>cd hermes-cyber-suite && git pull && npm install --prefix dashboard && npm start --prefix dashboard</span>
-            </div>
-          </div>
-          <button onClick={()=>setUpdateBannerDismissed(true)}
-            style={{background:'transparent',border:'1px solid #334455',color:'#334455',padding:'4px 10px',borderRadius:4,cursor:'pointer',fontSize:10,fontFamily:'monospace',flexShrink:0}}>
-            ✕ dismiss
-          </button>
-        </div>
-      )}
-
-      {/* Last updated chip */}
-      {lastUpdated && (
-        <div style={{background:'#090d18',borderBottom:`1px solid ${BORDER}`,padding:'3px 20px',display:'flex',alignItems:'center',gap:8}}>
-          <span style={{fontSize:9,color:'#334455',fontFamily:'monospace'}}>
-            🕐 Last updated: <span style={{color:'#00ff88'}}>{lastUpdated}</span>
-            &nbsp;—&nbsp;
-            <span style={{color:'#445566'}}>CVEs · CISA KEV · MITRE ATT&CK · tool versions</span>
+      {/* ── Slim notification bar (update / last-updated) ── */}
+      {(updateAvailable && !updateBannerDismissed) && (
+        <div style={{background:'#061200',borderBottom:`1px solid #00ff8844`,padding:'4px 16px',display:'flex',alignItems:'center',gap:10,flexShrink:0}}>
+          <span style={{fontSize:9,color:'#00ff88',fontFamily:'monospace',letterSpacing:1}}>
+            ⬆ UPDATE: v{updateAvailable.localVersion} → {updateAvailable.latestCommit} &nbsp;—&nbsp; <span style={{color:'#ffaa00'}}>git pull && npm install --prefix dashboard && npm start --prefix dashboard</span>
           </span>
-          <button onClick={()=>setUpdateModal(true)} style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:9,fontFamily:'monospace',textDecoration:'underline'}}>view log</button>
+          <button onClick={()=>setUpdateBannerDismissed(true)} style={{marginLeft:'auto',background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:10}}>✕</button>
+        </div>
+      )}
+      {lastUpdated && !updateAvailable && (
+        <div style={{background:'#070a14',borderBottom:`1px solid #0f1e30`,padding:'3px 16px',flexShrink:0}}>
+          <span style={{fontSize:8,color:'#223344',fontFamily:'monospace'}}>
+            🕐 <span style={{color:'#2a4455'}}>{lastUpdated}</span> &nbsp;·&nbsp; CVEs · CISA KEV · MITRE ATT&CK &nbsp;
+            <button onClick={()=>setUpdateModal(true)} style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:8,fontFamily:'monospace',textDecoration:'underline',padding:0}}>view log</button>
+          </span>
         </div>
       )}
 
-      {/* ══ 2-COLUMN LAYOUT: tool list | work area ══════════════ */}
-      <div style={{display:'grid',gridTemplateColumns:'200px 1fr',gap:0,height:'calc(100vh - 120px)',overflow:'hidden'}}>
+      {/* ══ MAIN LAYOUT: icon-sidebar | slide-out tool panel | work area ══ */}
+      <div style={{display:'flex',flex:1,overflow:'hidden',position:'relative'}}>
 
-        {/* ── LEFT SIDEBAR — Tool List 200px ───────────────── */}
-        <div style={{background:'#07090f',borderRight:`2px solid ${BORDER}`,display:'flex',flexDirection:'column',overflow:'hidden'}}>
+        {/* ── LEFT ICON RAIL — 52px always visible ─────────────── */}
+        <div style={{width:52,background:'#060810',borderRight:`1px solid #0f1e30`,display:'flex',flexDirection:'column',flexShrink:0,zIndex:10}}>
 
-          {/* Header */}
-          <div style={{padding:'8px 10px',borderBottom:`1px solid ${BORDER}`,flexShrink:0}}>
+          {/* Category filter — vertical dots */}
+          <div style={{padding:'8px 0',borderBottom:`1px solid #0f1e30`,display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
+            {[['ALL','#556677'],['RECON','#00cfff'],['EXPLOIT','#ff4466'],['WEB','#ffaa00'],['WIRELESS','#bb88ff'],['SKILLS','#00ff88']].map(([c,col])=>(
+              <button key={c} onClick={()=>{setCat(c);setSidebarOpen(true);}} title={c} style={{
+                width:36,height:c===cat?26:20,borderRadius:3,
+                border:`1px solid ${cat===c?col:col+'22'}`,
+                background: cat===c ? col+'22' : 'transparent',
+                color: cat===c ? col : col+'33',
+                cursor:'pointer',fontSize:6,letterSpacing:0.5,fontFamily:'monospace',
+                transition:'all .15s',
+              }}>{c}</button>
+            ))}
+          </div>
+
+          {/* Tool icons */}
+          <div style={{flex:1,overflowY:'auto',padding:'6px 0',scrollbarWidth:'none',display:'flex',flexDirection:'column',alignItems:'center',gap:3}}>
+            {(cat==='ALL'?tools:tools.filter(t=>t.cat===cat)).map(t=>{
+              const isActive = activeTool===t.id;
+              const stColor = {[STATUS.PENDING]:'#2a3a4a',[STATUS.INSTALLING]:'#ffaa00',[STATUS.INSTALLED]:'#00ff88',[STATUS.RUNNING]:'#00cfff',[STATUS.FAILED]:'#ff4466'}[t.status];
+              return (
+                <button key={t.id} title={t.name} onClick={()=>{setActiveTool(isActive?null:t.id);setToolTarget('');setSidebarOpen(true);}} style={{
+                  width:38,height:38,borderRadius:6,cursor:'pointer',
+                  background: isActive ? t.color+'22' : 'transparent',
+                  border:`1px solid ${isActive?t.color:stColor+'44'}`,
+                  display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:1,
+                  position:'relative',transition:'all .15s',
+                  boxShadow: isActive?`0 0 10px ${t.color}44`:'none',
+                }}>
+                  <span style={{fontSize:16,lineHeight:1}}>{t.icon}</span>
+                  <div style={{width:20,height:2,background:stColor,borderRadius:1,opacity:0.8}}/>
+                  {isActive && <div style={{position:'absolute',right:-1,top:'50%',transform:'translateY(-50%)',width:2,height:20,background:t.color,borderRadius:1}}/>}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Install all — bottom */}
+          <div style={{padding:'6px',borderTop:`1px solid #0f1e30`,flexShrink:0}}>
+            <button onClick={()=>tools.filter(t=>t.status===STATUS.PENDING).forEach(t=>install(t.id))} title="Install All" style={{width:38,height:30,background:'#0a1200',border:'1px solid #ffaa0033',color:'#ffaa00',borderRadius:4,cursor:'pointer',fontSize:14}}>⚡</button>
+          </div>
+        </div>
+
+        {/* ── SLIDE-OUT TOOL PANEL — 200px, overlaps work area ── */}
+        {sidebarOpen && (
+          <div style={{
+            width:200,background:'#07090f',borderRight:`1px solid #0f1e30`,
+            display:'flex',flexDirection:'column',overflow:'hidden',flexShrink:0,
+            boxShadow:'4px 0 20px #00000066',
+          }}>
+            {/* Panel header */}
+            <div style={{padding:'8px 10px',borderBottom:`1px solid #0f1e30`,display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0}}>
+              <span style={{fontSize:8,color:'#445566',letterSpacing:2,fontFamily:'monospace'}}>
+                {activeTool ? (()=>{const t=tools.find(x=>x.id===activeTool);return t?`${t.icon} ${t.name.toUpperCase()}`:cat;})() : cat}
+              </span>
+              <button onClick={()=>setSidebarOpen(false)} style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:12,lineHeight:1,padding:0}}>✕</button>
+            </div>
+
+            {/* Tool list */}
+            <div style={{flex:1,overflowY:'auto',padding:'4px',scrollbarWidth:'thin',scrollbarColor:'#1a2840 transparent'}}>
+              {(cat==='ALL'?tools:tools.filter(t=>t.cat===cat)).map(t=>{
+              const isRunning    = t.status===STATUS.RUNNING;
+              const isInstalling = t.status===STATUS.INSTALLING;
+              const isActive     = activeTool===t.id;
+              const stColor = {
+                [STATUS.PENDING]:'#2a3a4a',
+                [STATUS.INSTALLING]:'#ffaa00',
+                [STATUS.INSTALLED]:'#00ff88',
+                [STATUS.RUNNING]:'#00cfff',
+                [STATUS.FAILED]:'#ff4466',
+              }[t.status];
+              return (
+                <button key={t.id}
+                  onClick={()=>{ setActiveTool(isActive?null:t.id); setToolTarget(''); setToolCmdInput(''); }}
+                  style={{
+                    width:'100%', marginBottom:2, padding:'6px 8px',
+                    background: isActive ? t.color+'18' : 'transparent',
+                    border:`1px solid ${isActive ? t.color : '#0f1e30'}`,
+                    borderLeft:`2px solid ${isActive ? t.color : stColor}`,
+                    borderRadius:4, cursor:'pointer', textAlign:'left',
+                    boxShadow: isActive ? `0 0 10px ${t.color}22` : 'none',
+                    transition:'all .15s',
+                  }}
+                >
+                  <div style={{display:'flex',alignItems:'center',gap:6}}>
+                    <span style={{fontSize:14,lineHeight:1,flexShrink:0}}>{t.icon}</span>
+                    <div style={{flex:1,minWidth:0}}>
+                      <div style={{
+                        fontSize:9, fontWeight: isActive?700:400,
+                        color: isActive ? t.color : isRunning ? t.color : '#8899aa',
+                        fontFamily:'monospace', letterSpacing:0.3,
+                        overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap',
+                      }}>{t.name}</div>
+                      <div style={{display:'flex',alignItems:'center',gap:4,marginTop:1}}>
+                        <span style={{fontSize:6,color:stColor,fontFamily:'monospace',letterSpacing:0.5}}>{t.status}</span>
+                        {isInstalling && <span style={{fontSize:6,color:'#ffaa00',fontFamily:'monospace'}}>{t.progress}%</span>}
+                      </div>
+                    </div>
+                  </div>
+                  {isInstalling && (
+                    <div style={{height:1,background:'#1a2840',borderRadius:1,marginTop:3,overflow:'hidden'}}>
+                      <div style={{height:'100%',width:`${t.progress}%`,background:t.color,transition:'width 0.3s'}}/>
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+            </div>
+          </div>
+        )}
+
+        {/* ── WORK AREA — takes all remaining space ──────────── */}
+        <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',background:BG}}>
+          {/* sidebar toggle always visible */}
+          <div style={{position:'absolute',left:sidebarOpen?250:50,top:8,zIndex:20}}>
+            <button onClick={()=>setSidebarOpen(v=>!v)} title="Toggle tool list" style={{
+              background:'#0a0e1a',border:'1px solid #1a2840',color:'#445566',
+              width:16,height:28,borderRadius:3,cursor:'pointer',fontSize:9,
+              display:'flex',alignItems:'center',justifyContent:'center',
+            }}>{sidebarOpen?'‹':'›'}</button>
+          </div>
+
+          {/* BELOW — old sidebar section placeholder so layout compiles */}
+          <div style={{display:'none'}}>
+            <div style={{padding:'8px 10px',borderBottom:`1px solid ${BORDER}`,flexShrink:0}}>
             <div style={{fontSize:9,color:'#445566',letterSpacing:2,fontFamily:'monospace',marginBottom:6}}>SELECT TOOL</div>
             {/* Category filter */}
             <div style={{display:'flex',flexWrap:'wrap',gap:3}}>
@@ -740,22 +816,11 @@ export default function App() {
                 </button>
               );
             })}
-          </div>
-
-          {/* Install all at bottom */}
-          <div style={{padding:'8px',borderTop:`1px solid ${BORDER}`,flexShrink:0}}>
-            <button onClick={()=>tools.filter(t=>t.status===STATUS.PENDING).forEach(t=>install(t.id))}
-              style={{width:'100%',background:'#0a1200',border:'1px solid #ffaa0055',color:'#ffaa00',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,letterSpacing:1,fontFamily:'monospace'}}>
-              ⚡ INSTALL ALL
-            </button>
-          </div>
-        </div>
-
-        {/* ── CENTRE — Work Area ───────────────────────────── */}
-        <div style={{display:'flex',flexDirection:'column',overflow:'hidden',background:BG}}>
+            </div>{/* end hidden old sidebar */}
+          </div>{/* end hidden wrapper */}
 
           {/* Tab bar */}
-          <div style={{display:'flex',borderBottom:`1px solid ${BORDER}`,background:'#070a14',flexShrink:0}}>
+          <div style={{display:'flex',borderBottom:`1px solid #0f1e30`,background:'#060810',flexShrink:0,paddingLeft:24}}>
             {activeTool && (() => {
               const at = tools.find(t=>t.id===activeTool);
               return (
@@ -1519,9 +1584,9 @@ export default function App() {
               />
             </div>
           )}
-        </div>
+        </div>{/* end work area */}
 
-      </div>
+      </div>{/* end flex main layout */}
 
       {/* THREAT INTELLIGENCE FEED — collapsible, hidden by default */}
       {showThreatFeed && <ThreatFeed />}
