@@ -541,66 +541,61 @@ export default function App() {
 
   return (
     <div style={{background:BG,height:'100vh',fontFamily:'monospace',color:'#c8d8e8',display:'flex',flexDirection:'column',overflow:'hidden'}}>
-      {/* ── COMPACT TOP BAR ── */}
-      <div style={{background:'#060810',borderBottom:`1px solid #0f1e30`,padding:'0 16px',height:48,display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0}}>
-        {/* Brand */}
-        <div style={{display:'flex',alignItems:'center',gap:10}}>
-          <div style={{width:28,height:28,background:'linear-gradient(135deg,#00ff88,#00cfff)',borderRadius:6,display:'flex',alignItems:'center',justifyContent:'center',fontSize:14,flexShrink:0}}>⚡</div>
-          <div>
-            <div style={{fontSize:11,fontWeight:700,color:'#00ff88',letterSpacing:3,lineHeight:1}}>HERMES AGENT</div>
-            <div style={{fontSize:7,color:'#223344',letterSpacing:2}}>CYBERSECURITY CONTROL CENTER</div>
-          </div>
+      {/* ── TOP BAR: status pills + action buttons only (no brand — brand is in sidebar) ── */}
+      <div style={{background:'#060810',borderBottom:`1px solid #0f1e30`,padding:'0 12px 0 0',height:40,display:'flex',alignItems:'center',flexShrink:0}}>
+
+        {/* Brand block — same width as icon rail so it lines up perfectly */}
+        <div style={{width:52,height:40,background:'linear-gradient(180deg,#00ff8822,#00cfff11)',borderRight:`1px solid #0f1e30`,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+          <div style={{width:26,height:26,background:'linear-gradient(135deg,#00ff88,#00cfff)',borderRadius:6,display:'flex',alignItems:'center',justifyContent:'center',fontSize:14}}>⚡</div>
+        </div>
+
+        {/* App name — right of logo, fixed width so it never wraps */}
+        <div style={{padding:'0 12px',borderRight:`1px solid #0f1e30`,flexShrink:0}}>
+          <div style={{fontSize:10,fontWeight:700,color:'#00ff88',letterSpacing:3,whiteSpace:'nowrap',lineHeight:1}}>HERMES AGENT</div>
+          <div style={{fontSize:6,color:'#1a2e3e',letterSpacing:2,whiteSpace:'nowrap'}}>CYBERSECURITY CONTROL CENTER</div>
         </div>
 
         {/* Status pills */}
-        <div style={{display:'flex',gap:6,alignItems:'center'}}>
-          {[['INSTALLED','#00ff88',counts.installed],['PENDING','#ffaa00',counts.pending],['RUNNING','#00cfff',counts.running],['FAILED','#ff4466',counts.failed]].map(([l,c,v])=>(
-            <div key={l} style={{display:'flex',alignItems:'center',gap:4,background:`${c}11`,border:`1px solid ${c}33`,borderRadius:4,padding:'2px 8px'}}>
-              <span style={{fontSize:12,fontWeight:700,color:c,lineHeight:1}}>{v}</span>
-              <span style={{fontSize:7,color:`${c}99`,letterSpacing:1}}>{l}</span>
+        <div style={{display:'flex',gap:5,alignItems:'center',padding:'0 10px',borderRight:`1px solid #0f1e30`}}>
+          {[['INST','#00ff88',counts.installed],['PEND','#ffaa00',counts.pending],['RUN','#00cfff',counts.running],['FAIL','#ff4466',counts.failed]].map(([l,c,v])=>(
+            <div key={l} style={{display:'flex',alignItems:'center',gap:3,background:`${c}0d`,border:`1px solid ${c}2a`,borderRadius:3,padding:'1px 6px'}}>
+              <span style={{fontSize:11,fontWeight:700,color:c,lineHeight:1}}>{v}</span>
+              <span style={{fontSize:6,color:`${c}88`,letterSpacing:0.5}}>{l}</span>
             </div>
           ))}
         </div>
 
-        {/* Action buttons — compact icon+label */}
-        <div style={{display:'flex',gap:4,alignItems:'center'}}>
+        {/* Spacer */}
+        <div style={{flex:1}}/>
+
+        {/* Action buttons — icon only with tooltip, labels only on key ones */}
+        <div style={{display:'flex',gap:3,alignItems:'center'}}>
           {[
-            {label:'WIRESHARK', icon:'📡', active:wireshark, color:'#bb88ff', onClick:toggleWireshark},
-            {label:'INSTALL ALL', icon:'⚡', active:false, color:'#00ff88', onClick:installAll, strong:true},
-            {label:showThreatFeed?'HIDE CVEs':'LIVE CVEs', icon:'🛡', active:showThreatFeed, color:'#ff4466', onClick:()=>setShowThreatFeed(v=>!v)},
-            {label:showReport?'HIDE REPORT':'REPORT', icon:'📋', active:showReport, color:'#b39ddb', onClick:()=>setShowReport(r=>!r)},
-            {label:'AI', icon:'🧠', active:workTab==='ai', color:'#00ff88', onClick:()=>setWorkTab('ai')},
-            {label:'⚙', icon:'', active:false, color:'#445566', onClick:()=>setShowAISettings(true), iconOnly:true},
-            {label:tgCfg?.enabled?'TG ●':'TELEGRAM', icon:'✈️', active:tgCfg?.enabled, color:'#2aabee', onClick:()=>setShowTelegram(true)},
-            {label:'INSTALL', icon:'🚀', active:false, color:'#00cfff', onClick:()=>setShowInstall(true)},
-            {label:'HELP', icon:'💬', active:false, color:'#ffd740', onClick:()=>setShowHelp(true)},
+            {label:'Wireshark', icon:'📡', active:wireshark, color:'#bb88ff', onClick:toggleWireshark},
+            {label:'Install All', icon:'⚡', active:false, color:'#00ff88', onClick:installAll, strong:true, showLabel:true},
+            {label:'Live CVEs', icon:'🛡', active:showThreatFeed, color:'#ff4466', onClick:()=>setShowThreatFeed(v=>!v)},
+            {label:'Report', icon:'📋', active:showReport, color:'#b39ddb', onClick:()=>setShowReport(r=>!r), showLabel:true},
+            {label:'AI Assistant', icon:'🧠', active:workTab==='ai', color:'#00ff88', onClick:()=>setWorkTab('ai')},
+            {label:'AI Settings', icon:'⚙', active:false, color:'#445566', onClick:()=>setShowAISettings(true)},
+            {label:tgCfg?.enabled?'Telegram ●':'Telegram', icon:'✈️', active:tgCfg?.enabled, color:'#2aabee', onClick:()=>setShowTelegram(true)},
+            {label:'Install Guide', icon:'🚀', active:false, color:'#00cfff', onClick:()=>setShowInstall(true)},
+            {label:'Help', icon:'💬', active:false, color:'#ffd740', onClick:()=>setShowHelp(true)},
+            {label:updateState==='done'?'Up to date':updateState==='updating'?'Updating…':'Update', icon:updateState==='done'?'✅':updateState==='idle'?'🔄':updateState==='error'?'⚠️':'⟳', active:false, color:'#00cfff', onClick:runSystemUpdate, showLabel:true},
           ].map((b,i)=>(
             <button key={i} onClick={b.onClick} title={b.label} style={{
-              background: b.strong ? `linear-gradient(135deg,${b.color}cc,${b.color}88)` : b.active ? `${b.color}18` : 'transparent',
-              border:`1px solid ${b.active||b.strong ? b.color : b.color+'33'}`,
-              color: b.strong ? '#001a0a' : b.color,
-              padding:'4px 8px',borderRadius:4,cursor:'pointer',fontSize:9,
-              letterSpacing:0.8,fontWeight:b.strong?700:400,
-              display:'flex',alignItems:'center',gap:3,
+              background: b.strong ? `linear-gradient(135deg,#00ff8899,#00ff8855)` : b.active ? `${b.color}18` : 'transparent',
+              border:`1px solid ${b.active||b.strong ? b.color : b.color+'22'}`,
+              color: b.strong ? '#003a10' : b.color,
+              padding: b.showLabel ? '3px 8px' : '3px 6px',
+              borderRadius:3, cursor:'pointer', fontSize:9,
+              letterSpacing:0.5, fontWeight:b.strong?700:400,
+              display:'flex', alignItems:'center', gap:3,
               whiteSpace:'nowrap',
             }}>
-              {b.icon && <span style={{fontSize:11}}>{b.icon}</span>}
-              {!b.iconOnly && <span>{b.label}</span>}
+              <span style={{fontSize:12,lineHeight:1}}>{b.icon}</span>
+              {b.showLabel && <span style={{fontSize:8}}>{b.label}</span>}
             </button>
           ))}
-          {/* 1-Click Update */}
-          <button onClick={runSystemUpdate} disabled={updateState==='updating'||updateState==='checking'} style={{
-            background: updateState==='done' ? 'linear-gradient(135deg,#00ff88,#00cfff)' : updateState==='updating'||updateState==='checking' ? '#0a1a2a' : 'transparent',
-            border:`1px solid ${updateState==='done'?'#00ff88':'#00cfff55'}`,
-            color: updateState==='done'?'#001a0a':'#00cfff',
-            padding:'4px 8px',borderRadius:4,cursor:updateState==='updating'?'wait':'pointer',
-            fontSize:9,fontWeight:700,letterSpacing:0.8,
-            display:'flex',alignItems:'center',gap:4,
-            opacity:updateState==='updating'?0.7:1,
-          }}>
-            <span style={{fontSize:10}}>{updateState==='done'?'✅':updateState==='idle'?'🔄':updateState==='error'?'⚠️':'⟳'}</span>
-            <span>{updateState==='checking'||updateState==='updating'?'…':updateState==='done'?'UP TO DATE':'UPDATE'}</span>
-          </button>
         </div>
       </div>
       {/* ── Slim notification bar (update / last-updated) ── */}
