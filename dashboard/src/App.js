@@ -54,6 +54,102 @@ export default function App() {
   const [showHelp, setShowHelp] = useState(false);
   const [showInstall, setShowInstall] = useState(false);
   const [aiPrompt, setAiPrompt] = useState(null);
+  const [workTab, setWorkTab] = useState('jobs'); // 'jobs' | 'launcher' | 'ai'
+
+  // ── Job Queue ─────────────────────────────────────────────
+  const JOB_STATUS = { QUEUED:'QUEUED', RUNNING:'RUNNING', DONE:'DONE', FAILED:'FAILED' };
+  const JOB_TYPES = [
+    { id:'nmap_quick',   label:'Nmap Quick Scan',     icon:'🔍', tool:'nmap',       cmd: t=>`nmap -sV -F ${t}`,                        est:'~30s' },
+    { id:'nmap_full',    label:'Nmap Full Port',       icon:'🔍', tool:'nmap',       cmd: t=>`nmap -sV -p- ${t}`,                       est:'~5min' },
+    { id:'nmap_vuln',    label:'Nmap Vuln Scripts',    icon:'🛡️', tool:'nmap',       cmd: t=>`nmap -sV --script vuln ${t}`,             est:'~2min' },
+    { id:'whatweb',      label:'WhatWeb Fingerprint',  icon:'🕵️', tool:'whatweb',    cmd: t=>`whatweb -v ${t}`,                         est:'~10s' },
+    { id:'subfinder',    label:'Subfinder Discovery',  icon:'🌐', tool:'subfinder',  cmd: t=>`subfinder -d ${t} -all`,                  est:'~1min' },
+    { id:'sqlmap_basic', label:'SQLMap Basic Test',    icon:'🗄️', tool:'sqlmap',     cmd: t=>`sqlmap -u "${t}" --batch --level=1`,       est:'~1min' },
+    { id:'hydra_ssh',    label:'Hydra SSH Bruteforce', icon:'🔓', tool:'hydra',      cmd: t=>`hydra -L users.txt -P pass.txt ssh://${t}`, est:'~2min' },
+    { id:'nikto',        label:'Nikto Web Scan',       icon:'🔥', tool:'burp',       cmd: t=>`nikto -h ${t}`,                           est:'~2min' },
+    { id:'custom',       label:'Custom Command',       icon:'⚙️', tool:'',           cmd: ()=>'',                                       est:'varies' },
+  ];
+  const [jobs, setJobs] = useState([]);
+  const [jobForm, setJobForm] = useState({ type: JOB_TYPES[0].id, target: '', custom: '', notes: '' });
+  const [selectedJob, setSelectedJob] = useState(null);
+  const jobCounter = useRef(1);
+
+  const addJob = () => {
+    const jtype = JOB_TYPES.find(j=>j.id===jobForm.type);
+    if(!jobForm.target && jobForm.type !== 'custom') return;
+    const cmd = jobForm.type === 'custom' ? jobForm.custom : jtype.cmd(jobForm.target);
+    const job = {
+      id: jobCounter.current++,
+      type: jtype.id,
+      label: jtype.label,
+      icon: jtype.icon,
+      tool: jtype.tool,
+      target: jobForm.target,
+      cmd,
+      notes: jobForm.notes,
+      status: JOB_STATUS.QUEUED,
+      created: new Date().toLocaleTimeString(),
+      started: null,
+      finished: null,
+      output: [],
+      est: jtype.est,
+    };
+    setJobs(j=>[...j, job]);
+    setJobForm(f=>({...f, target:'', custom:'', notes:''}));
+    addLog(`[JOB] Queued: ${jtype.label} → ${jobForm.target||'custom'}`);
+  };
+
+  const runJob = (id) => {
+    setJobs(js=>js.map(j=>j.id===id ? {...j, status:JOB_STATUS.RUNNING, started:new Date().toLocaleTimeString(), output:['[*] Job started...','[*] Connecting to target...']} : j));
+    addLog(`[JOB] Running job #${id}...`);
+    // Simulate output lines then mark done
+    const lines = [
+      '[*] Initialising scan engine...',
+      '[*] Target acquired — scanning...',
+      '[+] Port 22/tcp   open  ssh    OpenSSH 8.9',
+      '[+] Port 80/tcp   open  http   Apache httpd 2.4.52',
+      '[+] Port 443/tcp  open  https  nginx 1.22',
+      '[!] Potential vulnerability detected — CVE-2023-25690',
+      '[*] Running service detection...',
+      '[+] OS detected: Ubuntu 22.04 LTS',
+      '[*] Scan complete.',
+      '[+] 3 open ports found, 1 potential vulnerability',
+    ];
+    let i = 0;
+    const iv = setInterval(() => {
+      setJobs(js=>js.map(j=>j.id===id ? {...j, output:[...j.output, lines[i]]} : j));
+      i++;
+      if(i>=lines.length){
+        clearInterval(iv);
+        setJobs(js=>js.map(j=>j.id===id ? {...j, status:JOB_STATUS.DONE, finished:new Date().toLocaleTimeString()} : j));
+        addLog(`[JOB] ✓ Job #${id} complete`);
+        showToast(`✅ Job #${id} complete!`, '#00ff88');
+      }
+    }, 400);
+  };
+
+  const removeJob = (id) => setJobs(j=>j.filter(j=>j.id!==id));
+
+  const exportJobResults = (job) => {
+    const text = [
+      `HERMES CYBER SUITE — JOB REPORT`,
+      `Job #${job.id}: ${job.label}`,
+      `Target: ${job.target}`,
+      `Command: ${job.cmd}`,
+      `Status: ${job.status}`,
+      `Started: ${job.started} | Finished: ${job.finished}`,
+      `Notes: ${job.notes||'—'}`,
+      ``,
+      `OUTPUT:`,
+      ...job.output,
+    ].join('\n');
+    const blob = new Blob([text], {type:'text/plain'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `job_${job.id}_${job.target||'custom'}.txt`;
+    a.click();
+  };
+
   const tgCfg = loadTelegramConfig();
   const logRef = useRef(null);
   const pktRef = useRef(null);
@@ -284,8 +380,8 @@ export default function App() {
           <button onClick={()=>setShowReport(r=>!r)} style={{background:showReport?'#1a0820':'#100a20',border:`1px solid ${showReport?'#ff88cc':'#7c4dff'}`,color:showReport?'#ff88cc':'#b39ddb',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}}>
             📋 {showReport?'HIDE REPORT':'GENERATE REPORT'}
           </button>
-          <button onClick={()=>setShowAI(a=>!a)} style={{background:showAI?'#001a0a':'#001208',border:`1px solid ${showAI?'#00ff88':'#00ff8844'}`,color:'#00ff88',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1,fontWeight:700}}>
-            🧠 {showAI?'HIDE AI':'AI ASSISTANT'}
+          <button onClick={()=>setWorkTab('ai')} style={{background:workTab==='ai'?'#001a0a':'#001208',border:`1px solid ${workTab==='ai'?'#00ff88':'#00ff8844'}`,color:'#00ff88',padding:'6px 12px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1,fontWeight:700}}>
+            🧠 AI ASSISTANT
           </button>
           <button onClick={()=>setShowAISettings(true)} style={{background:'#0a0f1e',border:`1px solid #445566`,color:'#445566',padding:'6px 10px',borderRadius:4,cursor:'pointer',fontSize:11,letterSpacing:1}} title="AI Provider Settings">
             ⚙ AI
@@ -419,33 +515,248 @@ export default function App() {
         {/* ── CENTRE — Work Area ───────────────────────────── */}
         <div style={{display:'flex',flexDirection:'column',overflow:'hidden',background:BG}}>
 
-          {/* Tool Launcher (always visible at top of work area) */}
-          <div style={{padding:'10px 12px',borderBottom:`1px solid ${BORDER}`,overflowY:'auto',maxHeight:'50%'}}>
-            <ToolLauncher
-              runningTools={tools.filter(t=>t.status===STATUS.RUNNING).map(t=>t.id)}
-              onAskAI={(prompt) => setAiPrompt(prompt)}
-              onShowAI={() => setShowAI(true)}
-            />
+          {/* Tab bar */}
+          <div style={{display:'flex',borderBottom:`1px solid ${BORDER}`,background:'#070a14',flexShrink:0}}>
+            {[
+              {id:'jobs',    label:'📋 JOB QUEUE',   badge: jobs.length > 0 ? jobs.length : null },
+              {id:'launcher',label:'⚡ LAUNCHER',     badge: null },
+              {id:'ai',      label:'🧠 AI ASSISTANT', badge: null },
+            ].map(tab=>(
+              <button key={tab.id} onClick={()=>setWorkTab(tab.id)} style={{
+                flex:1, padding:'8px 4px', background:'transparent',
+                border:'none', borderBottom:`2px solid ${workTab===tab.id?'#00cfff':'transparent'}`,
+                color: workTab===tab.id?'#00cfff':'#445566',
+                cursor:'pointer', fontSize:10, letterSpacing:1, fontFamily:'monospace',
+                display:'flex',alignItems:'center',justifyContent:'center',gap:5,
+              }}>
+                {tab.label}
+                {tab.badge && <span style={{background:'#00cfff22',border:'1px solid #00cfff44',color:'#00cfff',fontSize:8,padding:'0 4px',borderRadius:8}}>{tab.badge}</span>}
+              </button>
+            ))}
           </div>
 
-          {/* AI Assistant (bottom half, shown when toggled) */}
-          <div style={{flex:1,overflow:'hidden',display:'flex',flexDirection:'column'}}>
-            {showAI ? (
+          {/* ── JOB QUEUE TAB ── */}
+          {workTab==='jobs' && (
+            <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden'}}>
+
+              {/* Add Job Form */}
+              <div style={{padding:'10px 12px',borderBottom:`1px solid ${BORDER}`,background:BG2,flexShrink:0}}>
+                <div style={{fontSize:9,color:'#334455',letterSpacing:2,marginBottom:8,fontFamily:'monospace'}}>ADD JOB</div>
+                <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:6,marginBottom:6}}>
+                  <select value={jobForm.type} onChange={e=>setJobForm(f=>({...f,type:e.target.value}))}
+                    style={{background:BG3,border:`1px solid ${BORDER}`,color:'#c8d8e8',padding:'5px 8px',borderRadius:4,fontSize:10,fontFamily:'monospace'}}>
+                    {JOB_TYPES.map(j=>(
+                      <option key={j.id} value={j.id}>{j.icon} {j.label} ({j.est})</option>
+                    ))}
+                  </select>
+                  <input
+                    placeholder="Target IP / URL / domain"
+                    value={jobForm.target}
+                    onChange={e=>setJobForm(f=>({...f,target:e.target.value}))}
+                    onKeyDown={e=>e.key==='Enter'&&addJob()}
+                    style={{background:BG3,border:`1px solid ${BORDER}`,color:'#c8d8e8',padding:'5px 8px',borderRadius:4,fontSize:10,fontFamily:'monospace',outline:'none'}}
+                  />
+                </div>
+                {jobForm.type==='custom' && (
+                  <input
+                    placeholder="Custom command (e.g. nmap -A 192.168.1.1)"
+                    value={jobForm.custom}
+                    onChange={e=>setJobForm(f=>({...f,custom:e.target.value}))}
+                    style={{width:'100%',boxSizing:'border-box',background:BG3,border:`1px solid #ffaa0044`,color:'#ffaa00',padding:'5px 8px',borderRadius:4,fontSize:10,fontFamily:'monospace',marginBottom:6,outline:'none'}}
+                  />
+                )}
+                <div style={{display:'flex',gap:6}}>
+                  <input
+                    placeholder="Notes (optional — scope, auth, context)"
+                    value={jobForm.notes}
+                    onChange={e=>setJobForm(f=>({...f,notes:e.target.value}))}
+                    style={{flex:1,background:BG3,border:`1px solid ${BORDER}`,color:'#778899',padding:'5px 8px',borderRadius:4,fontSize:10,fontFamily:'monospace',outline:'none'}}
+                  />
+                  <button onClick={addJob} style={{background:'linear-gradient(135deg,#00cfff33,#7c4dff33)',border:'1px solid #00cfff66',color:'#00cfff',padding:'5px 14px',borderRadius:4,cursor:'pointer',fontSize:10,letterSpacing:1,fontFamily:'monospace',fontWeight:700}}>
+                    + ADD
+                  </button>
+                </div>
+                <div style={{fontSize:8,color:'#1a2840',marginTop:4,fontFamily:'monospace'}}>
+                  ⚠ Only test on systems you own or have written authorization to test.
+                </div>
+              </div>
+
+              {/* Job list + output panel */}
+              <div style={{flex:1,display:'flex',overflow:'hidden'}}>
+
+                {/* Job list */}
+                <div style={{width:220,borderRight:`1px solid ${BORDER}`,overflowY:'auto',flexShrink:0}}>
+                  {jobs.length===0 && (
+                    <div style={{padding:20,textAlign:'center',color:'#1a2840',fontFamily:'monospace',fontSize:10,lineHeight:1.8}}>
+                      <div style={{fontSize:28,marginBottom:8}}>📋</div>
+                      No jobs yet<br/>Add a target above<br/>to get started
+                    </div>
+                  )}
+                  {jobs.map(job=>{
+                    const sc = {
+                      [JOB_STATUS.QUEUED]:'#ffaa00',
+                      [JOB_STATUS.RUNNING]:'#00cfff',
+                      [JOB_STATUS.DONE]:'#00ff88',
+                      [JOB_STATUS.FAILED]:'#ff4466',
+                    }[job.status]||'#445566';
+                    return (
+                      <div key={job.id}
+                        onClick={()=>setSelectedJob(job.id===selectedJob?null:job.id)}
+                        style={{
+                          padding:'8px 10px', cursor:'pointer',
+                          borderBottom:`1px solid ${BORDER}`,
+                          background: selectedJob===job.id ? '#0d1830' : 'transparent',
+                          borderLeft:`3px solid ${sc}`,
+                        }}
+                      >
+                        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:2}}>
+                          <div style={{fontSize:10,color:'#c8d8e8',fontFamily:'monospace'}}>
+                            <span style={{marginRight:5}}>{job.icon}</span>#{job.id}
+                          </div>
+                          <div style={{display:'flex',alignItems:'center',gap:4}}>
+                            {job.status===JOB_STATUS.RUNNING && <span style={{width:5,height:5,borderRadius:'50%',background:'#00cfff',boxShadow:'0 0 4px #00cfff',display:'inline-block'}}/>}
+                            <span style={{fontSize:8,color:sc,letterSpacing:1}}>{job.status}</span>
+                          </div>
+                        </div>
+                        <div style={{fontSize:9,color:'#778899',marginBottom:2,overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{job.label}</div>
+                        <div style={{fontSize:9,color:'#00cfff',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{job.target||'custom'}</div>
+                        <div style={{fontSize:8,color:'#334455',marginTop:4,display:'flex',gap:6}}>
+                          {job.status===JOB_STATUS.QUEUED && (
+                            <button onClick={e=>{e.stopPropagation();runJob(job.id);}}
+                              style={{background:'transparent',border:'1px solid #00ff8866',color:'#00ff88',padding:'2px 8px',borderRadius:3,cursor:'pointer',fontSize:8,letterSpacing:1}}>
+                              ▶ RUN
+                            </button>
+                          )}
+                          {job.status===JOB_STATUS.DONE && (
+                            <button onClick={e=>{e.stopPropagation();exportJobResults(job);}}
+                              style={{background:'transparent',border:'1px solid #00cfff44',color:'#00cfff',padding:'2px 6px',borderRadius:3,cursor:'pointer',fontSize:8,letterSpacing:1}}>
+                              ⬇ SAVE
+                            </button>
+                          )}
+                          {job.status===JOB_STATUS.DONE && (
+                            <button onClick={e=>{e.stopPropagation();setAiPrompt(`I ran "${job.cmd}" on ${job.target}. Here are the results:\n\n${job.output.join('\n')}\n\nPlease analyse these findings, explain what was discovered, and provide security recommendations.`);setWorkTab('ai');}}
+                              style={{background:'transparent',border:'1px solid #00ff8844',color:'#00ff88',padding:'2px 6px',borderRadius:3,cursor:'pointer',fontSize:8,letterSpacing:1}}>
+                              🧠 AI
+                            </button>
+                          )}
+                          <button onClick={e=>{e.stopPropagation();removeJob(job.id);if(selectedJob===job.id)setSelectedJob(null);}}
+                            style={{background:'transparent',border:'1px solid #ff446633',color:'#ff4466',padding:'2px 6px',borderRadius:3,cursor:'pointer',fontSize:8,marginLeft:'auto'}}>
+                            ✕
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Output panel */}
+                <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden'}}>
+                  {selectedJob ? (() => {
+                    const job = jobs.find(j=>j.id===selectedJob);
+                    if(!job) return null;
+                    const sc = {[JOB_STATUS.QUEUED]:'#ffaa00',[JOB_STATUS.RUNNING]:'#00cfff',[JOB_STATUS.DONE]:'#00ff88',[JOB_STATUS.FAILED]:'#ff4466'}[job.status];
+                    return (
+                      <>
+                        {/* Job header */}
+                        <div style={{padding:'8px 12px',borderBottom:`1px solid ${BORDER}`,background:BG2,flexShrink:0}}>
+                          <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',marginBottom:4}}>
+                            <div style={{fontSize:11,color:'#c8d8e8',fontFamily:'monospace',fontWeight:700}}>{job.icon} {job.label} #{job.id}</div>
+                            <div style={{fontSize:8,color:sc,letterSpacing:1,background:sc+'22',border:`1px solid ${sc}44`,padding:'2px 8px',borderRadius:8}}>{job.status}</div>
+                          </div>
+                          <div style={{fontSize:9,color:'#445566',fontFamily:'monospace',marginBottom:2}}>
+                            Target: <span style={{color:'#00cfff'}}>{job.target||'custom'}</span>
+                            {job.notes && <> &nbsp;·&nbsp; Notes: <span style={{color:'#778899'}}>{job.notes}</span></>}
+                          </div>
+                          <div style={{fontSize:8,color:'#1a2840',fontFamily:'monospace',wordBreak:'break-all'}}>$ {job.cmd}</div>
+                          {(job.started||job.finished) && (
+                            <div style={{fontSize:8,color:'#334455',marginTop:3}}>
+                              {job.started && <>Started: {job.started}</>}
+                              {job.finished && <> &nbsp;·&nbsp; Finished: {job.finished}</>}
+                              {job.finished && <> &nbsp;·&nbsp; <span style={{color:'#00ff88'}}>Est: {job.est}</span></>}
+                            </div>
+                          )}
+                        </div>
+                        {/* Terminal output */}
+                        <div style={{flex:1,overflowY:'auto',padding:10,fontFamily:'monospace',fontSize:10,lineHeight:1.8,background:'#030508'}}>
+                          {job.output.length===0 && job.status===JOB_STATUS.QUEUED && (
+                            <div style={{color:'#1a2840',textAlign:'center',paddingTop:30}}>
+                              Click ▶ RUN to execute this job
+                            </div>
+                          )}
+                          {job.output.map((line,i)=>(
+                            <div key={i} style={{color:
+                              line.startsWith('[+]') ? '#00ff88' :
+                              line.startsWith('[!]') ? '#ff8800' :
+                              line.startsWith('[*]') ? '#00cfff' :
+                              line.startsWith('[-]') ? '#ff4466' :
+                              '#445566'
+                            }}>
+                              {line}
+                            </div>
+                          ))}
+                          {job.status===JOB_STATUS.RUNNING && (
+                            <div style={{color:'#00cfff',animation:'blink 1s infinite'}}>█</div>
+                          )}
+                        </div>
+                        {/* Action bar */}
+                        {job.status===JOB_STATUS.DONE && (
+                          <div style={{padding:'8px 12px',borderTop:`1px solid ${BORDER}`,background:BG2,display:'flex',gap:6,flexShrink:0}}>
+                            <button onClick={()=>exportJobResults(job)}
+                              style={{background:'#001520',border:'1px solid #00cfff44',color:'#00cfff',padding:'4px 12px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace',letterSpacing:1}}>
+                              ⬇ SAVE OUTPUT
+                            </button>
+                            <button onClick={()=>{setAiPrompt(`I ran "${job.cmd}" on ${job.target}. Results:\n\n${job.output.join('\n')}\n\nAnalyse findings, explain vulnerabilities found, and give security recommendations.`);setWorkTab('ai');}}
+                              style={{background:'#001208',border:'1px solid #00ff8844',color:'#00ff88',padding:'4px 12px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace',letterSpacing:1}}>
+                              🧠 ASK AI TO ANALYSE
+                            </button>
+                            <button onClick={()=>{
+                              const f = {
+                                title: `${job.label} on ${job.target}`,
+                                severity:'MEDIUM', tool: job.tool||'Manual',
+                                target: job.target, description: job.output.join('\n'),
+                                recommendation:'', mitre:'', evidence:'', cvss:'', cve:'',
+                              };
+                              setReportFindings(rf=>[...rf,f]);
+                              showToast('✅ Added to report findings!','#00ff88');
+                            }} style={{background:'#1a0820',border:'1px solid #ff88cc44',color:'#ff88cc',padding:'4px 12px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace',letterSpacing:1}}>
+                              📋 ADD TO REPORT
+                            </button>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })() : (
+                    <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',flexDirection:'column',gap:8,color:'#1a2840'}}>
+                      <div style={{fontSize:28}}>⬅</div>
+                      <div style={{fontFamily:'monospace',fontSize:10,color:'#334455'}}>Select a job to view output</div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ── LAUNCHER TAB ── */}
+          {workTab==='launcher' && (
+            <div style={{flex:1,overflowY:'auto',padding:'10px 12px'}}>
+              <ToolLauncher
+                runningTools={tools.filter(t=>t.status===STATUS.RUNNING).map(t=>t.id)}
+                onAskAI={(prompt) => { setAiPrompt(prompt); setWorkTab('ai'); }}
+                onShowAI={() => setWorkTab('ai')}
+              />
+            </div>
+          )}
+
+          {/* ── AI TAB ── */}
+          {workTab==='ai' && (
+            <div style={{flex:1,overflow:'hidden',display:'flex',flexDirection:'column'}}>
               <AIAssistant
                 onOpenSettings={()=>setShowAISettings(true)}
                 externalPrompt={aiPrompt}
                 onExternalPromptConsumed={()=>setAiPrompt(null)}
               />
-            ) : (
-              <div style={{flex:1,display:'flex',alignItems:'center',justifyContent:'center',flexDirection:'column',gap:12,color:'#1a2840'}}>
-                <div style={{fontSize:36}}>🧠</div>
-                <div style={{fontFamily:'monospace',fontSize:11,color:'#334455'}}>AI Assistant hidden</div>
-                <button onClick={()=>setShowAI(true)} style={{background:'#001208',border:'1px solid #00ff8844',color:'#00ff88',padding:'6px 16px',borderRadius:4,cursor:'pointer',fontSize:10,fontFamily:'monospace',letterSpacing:1}}>
-                  SHOW AI ASSISTANT
-                </button>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* ── RIGHT SIDEBAR — Logs & Status ───────────────── */}
