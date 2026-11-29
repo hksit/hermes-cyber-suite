@@ -362,8 +362,30 @@ export default function App() {
       <div style={{padding:16,display:'grid',gridTemplateColumns:'1fr 360px',gap:14,maxWidth:1400,margin:'0 auto'}}>
         {/* Tool cards */}
         <div>
+          {/* Running tools — collapsed status bar */}
+          {tools.filter(t=>t.status===STATUS.RUNNING).length > 0 && (
+            <div style={{background:BG2,border:`1px solid #00ff8822`,borderRadius:8,marginBottom:10,overflow:'hidden'}}>
+              <div style={{padding:'8px 14px',display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>
+                <span style={{fontSize:9,color:'#334455',fontFamily:'monospace',letterSpacing:1,marginRight:4}}>● RUNNING</span>
+                {tools.filter(t=>t.status===STATUS.RUNNING).map(t=>(
+                  <div key={t.id}
+                    title={`${t.name} — click to stop`}
+                    style={{display:'flex',alignItems:'center',gap:5,background:'#001a0a',border:`1px solid ${t.color}33`,borderRadius:20,padding:'3px 10px',cursor:'pointer'}}
+                    onClick={()=>stop(t.id)}
+                  >
+                    <span style={{width:6,height:6,borderRadius:'50%',background:t.color,boxShadow:`0 0 4px ${t.color}`,display:'inline-block',animation:'pulse 1.5s infinite'}}/>
+                    <span style={{fontSize:10,color:t.color,fontFamily:'monospace'}}>{t.icon} {t.name}</span>
+                    <span style={{fontSize:8,color:'#334455',marginLeft:2}}>✕</span>
+                  </div>
+                ))}
+                <span style={{marginLeft:'auto',fontSize:9,color:'#334455',fontFamily:'monospace'}}>click to stop</span>
+              </div>
+            </div>
+          )}
+
+          {/* Non-running tool cards */}
           <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(260px,1fr))',gap:12}}>
-            {visible.map(t=>(
+            {visible.filter(t=>t.status!==STATUS.RUNNING).map(t=>(
               <div key={t.id} style={{background:BG2,border:`1px solid ${BORDER}`,borderLeft:`3px solid ${t.color}`,borderRadius:8,padding:14}}>
                 <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start',marginBottom:6}}>
                   <div>
@@ -377,19 +399,25 @@ export default function App() {
                 <div style={{fontSize:9,color:t.color,letterSpacing:1,marginBottom:4}}>{t.cat}</div>
                 <div style={{fontSize:11,color:'#556677',marginBottom:8}}>{t.desc}</div>
                 <div style={{height:3,background:BORDER,borderRadius:2,marginBottom:8,overflow:'hidden'}}>
-                  <div style={{height:'100%',width:`${t.progress}%`,background:t.status===STATUS.RUNNING?'#00cfff':t.color,borderRadius:2,transition:'width 0.3s'}}/>
+                  <div style={{height:'100%',width:`${t.progress}%`,background:t.color,borderRadius:2,transition:'width 0.3s'}}/>
                 </div>
                 <div style={{display:'flex',gap:6}}>
                   {t.status===STATUS.PENDING && <button onClick={()=>install(t.id)} style={{flex:1,background:'#081808',border:'1px solid #ffaa00',color:'#ffaa00',padding:'5px',borderRadius:4,cursor:'pointer',fontSize:10,letterSpacing:1}}>INSTALL</button>}
                   {t.status===STATUS.INSTALLED && <button onClick={()=>start(t.id)} style={{flex:1,background:'#081808',border:'1px solid #00ff88',color:'#00ff88',padding:'5px',borderRadius:4,cursor:'pointer',fontSize:10,letterSpacing:1}}>START</button>}
-                  {t.status===STATUS.RUNNING && <button onClick={()=>stop(t.id)} style={{flex:1,background:'#180808',border:'1px solid #ff4466',color:'#ff4466',padding:'5px',borderRadius:4,cursor:'pointer',fontSize:10,letterSpacing:1}}>STOP</button>}
-                  {(t.status===STATUS.INSTALLED||t.status===STATUS.RUNNING) && (
+                  {(t.status===STATUS.INSTALLED) && (
                     <button onClick={()=>reset(t.id)} style={{background:BG3,border:`1px solid ${BORDER}`,color:'#445566',padding:'5px 8px',borderRadius:4,cursor:'pointer',fontSize:12}}>↺</button>
                   )}
                 </div>
               </div>
             ))}
           </div>
+
+          {/* All visible tools are running — show prompt */}
+          {visible.length > 0 && visible.every(t=>t.status===STATUS.RUNNING) && (
+            <div style={{textAlign:'center',padding:'18px 0',color:'#334455',fontFamily:'monospace',fontSize:11}}>
+              All filtered tools are running — see the status bar above ↑ or use the Tool Launcher →
+            </div>
+          )}
         </div>
 
         {/* Right panels */}
