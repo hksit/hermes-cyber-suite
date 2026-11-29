@@ -182,6 +182,9 @@ export default function App() {
   const [toolRunning, setToolRunning] = useState({}); // { toolId: bool }
   const [scanResults, setScanResults] = useState([]); // saved scan result history
   const [selectedResult, setSelectedResult] = useState(null); // id of expanded result
+  const [autoAI, setAutoAI] = useState(() => localStorage.getItem('hermes_autoai') !== 'false');
+  const [autoTelegram, setAutoTelegram] = useState(() => localStorage.getItem('hermes_autotg') !== 'false');
+  const [chainQueue, setChainQueue] = useState([]); // for recon chain
   const [logs, setLogs] = useState(['[SYS] Hermes Cybersecurity Control Center initialised','[SYS] Ready — click Install to begin']);
   const [packets, setPackets] = useState([]);
   const [wireshark, setWireshark] = useState(false);
@@ -749,7 +752,7 @@ export default function App() {
             {[
               {id:'jobs',    label:'📋 JOB QUEUE',    badge: jobs.length > 0 ? jobs.length : null },
               {id:'launcher',label:'⚡ COMMANDS',      badge: null },
-              {id:'ai',      label:'🧠 AI ASSISTANT', badge: null },
+              {id:'ai',      label:'🧠 AI ASSISTANT', badge: aiPrompt?'●':null },
             ].map(tab=>(
               <button key={tab.id} onClick={()=>{setWorkTab(tab.id);setActiveTool(null);}} style={{
                 flex:1, padding:'8px 4px', background:'transparent',
@@ -938,7 +941,23 @@ export default function App() {
                     };
                     setScanResults(r=>[result, ...r.slice(0,49)]);
                     setSelectedResult(result.id);
-                    addLog(`[SCAN] ${t.name} → ${toolTarget} — ${lines.filter(l=>l.startsWith('[+')).length} findings`);
+                    const findCnt = lines.filter(l=>l.startsWith('[+')).length;
+                    const warnCnt = lines.filter(l=>l.startsWith('[!')).length;
+                    addLog(`[SCAN] ${t.name} → ${toolTarget} — ${findCnt} findings`);
+
+                    // ── AUTO TELEGRAM ─────────────────────────────
+                    if(autoTelegram) {
+                      const topLines = lines.filter(l=>l.startsWith('[+')||l.startsWith('[!'));
+                      sendTelegram(TG.scanComplete(t.name, toolTarget||'(no target)', findCnt, warnCnt, topLines));
+                    }
+
+                    // ── AUTO AI ANALYSIS ──────────────────────────
+                    if(autoAI) {
+                      const prompt = `I ran a ${t.name} scan on target "${toolTarget}" using: ${cmdStr}\n\nResults:\n${lines.join('\n')}\n\nIn 3-4 sentences: what did we find, what is the risk, what should I do next?`;
+                      setAiPrompt(prompt);
+                      // Don't switch tabs automatically — keep tool panel visible
+                      // AI response will be ready when user clicks AI tab
+                    }
                   }
                 }, i*180);
               });
@@ -991,6 +1010,53 @@ export default function App() {
                       style={{flex:1,background:BG3,border:`1px solid ${toolTarget?t.color+'66':BORDER}`,color:'#c8d8e8',padding:'5px 10px',borderRadius:4,fontSize:10,fontFamily:'monospace',outline:'none'}}
                     />
                     <button onClick={()=>setToolTarget('')} style={{background:'transparent',border:`1px solid ${BORDER}`,color:'#334455',padding:'4px 8px',borderRadius:4,cursor:'pointer',fontSize:9}}>✕</button>
+                  </div>
+                  {/* Auto-action toggles + quick actions */}
+                  <div style={{display:'flex',gap:6,marginTop:8,alignItems:'center',flexWrap:'wrap'}}>
+                    {/* Auto AI toggle */}
+                    <button
+                      onClick={()=>{const v=!autoAI;setAutoAI(v);localStorage.setItem('hermes_autoai',v);}}
+                      title="When ON: AI automatically analyses every scan result"
+                      style={{
+                        display:'flex',alignItems:'center',gap:4,padding:'4px 8px',borderRadius:4,cursor:'pointer',fontSize:8,
+                        fontFamily:'monospace',letterSpacing:0.5,border:`1px solid ${autoAI?'#00ff8866':'#1a2840'}`,
+                        background: autoAI?'#001a0a':'#050709', color: autoAI?'#00ff88':'#334455',
+                        transition:'all .2s',
+                      }}>
+                      🧠 AUTO AI {autoAI?'ON':'OFF'}
+                    </button>
+                    {/* Auto Telegram toggle */}
+                    <button
+                      onClick={()=>{const v=!autoTelegram;setAutoTelegram(v);localStorage.setItem('hermes_autotg',v);}}
+                      title="When ON: Telegram receives a summary after every scan"
+                      style={{
+                        display:'flex',alignItems:'center',gap:4,padding:'4px 8px',borderRadius:4,cursor:'pointer',fontSize:8,
+                        fontFamily:'monospace',letterSpacing:0.5,border:`1px solid ${autoTelegram?'#00cfff66':'#1a2840'}`,
+                        background: autoTelegram?'#000d1a':'#050709', color: autoTelegram?'#00cfff':'#334455',
+                        transition:'all .2s',
+                      }}>
+                      ✈️ AUTO TG {autoTelegram?'ON':'OFF'}
+                    </button>
+                    {/* Full recon chain */}
+                    {toolTarget && (
+                      <button
+                        onClick={()=>{
+                          // Run subfinder → nmap quick → whatweb in sequence
+                          const sfCmd = `subfinder -d ${toolTarget} -all`;
+                          const nmCmd = `nmap -sV -F ${toolTarget}`;
+                          const wwCmd = `whatweb -v ${toolTarget}`;
+                          runPreset(sfCmd, 'Recon Chain: Subfinder');
+                          setTimeout(()=>runPreset(nmCmd,'Recon Chain: Nmap'), 3200);
+                          setTimeout(()=>runPreset(wwCmd,'Recon Chain: WhatWeb'), 6600);
+                        }}
+                        style={{
+                          display:'flex',alignItems:'center',gap:4,padding:'4px 8px',borderRadius:4,cursor:'pointer',fontSize:8,
+                          fontFamily:'monospace',letterSpacing:0.5,border:'1px solid #ffaa0066',
+                          background:'#1a0a00',color:'#ffaa00',marginLeft:'auto',
+                        }}>
+                        ⚡ FULL RECON CHAIN
+                      </button>
+                    )}
                   </div>
                   <div style={{fontSize:8,color:'#1a2840',marginTop:4,fontFamily:'monospace'}}>
                     ⚠ Only use on systems you own or have written authorization to test. Unauthorized pentesting is illegal.

@@ -68,6 +68,14 @@ export const TG = {
 
   customAlert: (msg) =>
     `⚡ <b>Hermes Alert</b>\n${msg}\n⏰ ${new Date().toLocaleTimeString()}`,
+
+  scanComplete: (tool, target, findings, warnings, topLines) => {
+    const sev = findings === 0 && warnings === 0 ? '🟢 CLEAN'
+      : warnings > 0 && findings === 0 ? '🟡 WARNINGS'
+      : findings > 0 ? '🔴 FINDINGS' : '🟢 CLEAN';
+    const top = topLines.slice(0, 4).map(l => `  <code>${l.replace(/</g,'&lt;').slice(0,80)}</code>`).join('\n');
+    return `🔍 <b>Scan Complete — ${tool}</b>\n🎯 Target: <code>${target}</code>\n📊 Status: ${sev}\n✅ Findings: <b>${findings}</b>  ⚠️ Warnings: <b>${warnings}</b>\n\n<b>Key results:</b>\n${top || '  <i>No notable findings</i>'}\n\n⏰ ${new Date().toLocaleTimeString()} · Hermes Cyber Suite`;
+  },
 };
 
 // ── Setup Guide Component ─────────────────────────────────────────
