@@ -544,8 +544,9 @@ export default function App() {
       {/* ── TOP BAR: status pills + action buttons only (no brand — brand is in sidebar) ── */}
       <div style={{background:'#060810',borderBottom:`1px solid #0f1e30`,padding:'0 12px 0 0',height:40,display:'flex',alignItems:'center',flexShrink:0}}>
 
-        {/* Brand block — same width as icon rail so it lines up perfectly */}
-        <div style={{width:52,height:40,background:'linear-gradient(180deg,#00ff8822,#00cfff11)',borderRight:`1px solid #0f1e30`,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0}}>
+        {/* Brand block — clicking ⚡ goes home (clears all overlays) */}
+        <div onClick={()=>{setShowReport(false);setActiveTool(null);setSidebarOpen(false);setWorkTab('jobs');}}
+          title="Home" style={{width:52,height:40,background:'linear-gradient(180deg,#00ff8822,#00cfff11)',borderRight:`1px solid #0f1e30`,display:'flex',alignItems:'center',justifyContent:'center',flexShrink:0,cursor:'pointer'}}>
           <div style={{width:26,height:26,background:'linear-gradient(135deg,#00ff88,#00cfff)',borderRadius:6,display:'flex',alignItems:'center',justifyContent:'center',fontSize:14}}>⚡</div>
         </div>
 
@@ -742,6 +743,23 @@ export default function App() {
                 width:16,height:28,borderRadius:3,cursor:'pointer',fontSize:9,
                 display:'flex',alignItems:'center',justifyContent:'center',
               }}>{sidebarOpen?'‹':'›'}</button>
+            </div>
+          )}
+
+          {/* ── INSTALL PROGRESS BAR — shown whenever any tool is installing ── */}
+          {tools.some(t=>t.status===STATUS.INSTALLING) && (
+            <div style={{flexShrink:0,background:'#0a0e00',borderBottom:`1px solid #ffaa0033`,padding:'6px 16px'}}>
+              {tools.filter(t=>t.status===STATUS.INSTALLING).map(t=>(
+                <div key={t.id} style={{display:'flex',alignItems:'center',gap:10,marginBottom:3}}>
+                  <span style={{fontSize:12}}>{t.icon}</span>
+                  <span style={{fontSize:9,color:'#ffaa00',fontFamily:'monospace',minWidth:120}}>{t.name}</span>
+                  <div style={{flex:1,height:4,background:'#1a2a00',borderRadius:2,overflow:'hidden'}}>
+                    <div style={{height:'100%',width:`${t.progress}%`,background:'linear-gradient(90deg,#ffaa00,#00ff88)',borderRadius:2,transition:'width 0.3s'}}/>
+                  </div>
+                  <span style={{fontSize:9,color:'#ffaa0099',fontFamily:'monospace',minWidth:36,textAlign:'right'}}>{t.progress}%</span>
+                  <span style={{fontSize:8,color:'#ffaa0066',fontFamily:'monospace',letterSpacing:1}}>INSTALLING</span>
+                </div>
+              ))}
             </div>
           )}
 
@@ -1627,12 +1645,24 @@ export default function App() {
 
       {/* REPORT PANEL */}
       {showReport && (
-        <div style={{background:BG2,borderTop:`2px solid #7c4dff`,padding:24}}>
+        <div style={{background:BG2,borderTop:`2px solid #7c4dff`,padding:24,overflowY:'auto',flex:1}}>
           <div style={{maxWidth:900,margin:'0 auto'}}>
             <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:20,flexWrap:'wrap',gap:12}}>
-              <div>
-                <div style={{fontSize:16,color:'#b39ddb',fontWeight:700,letterSpacing:2}}>📋 PENTEST REPORT GENERATOR</div>
-                <div style={{fontSize:10,color:'#445566',marginTop:4}}>Fill in engagement details and findings, then download a professional HTML report</div>
+              <div style={{display:'flex',alignItems:'center',gap:14}}>
+                {/* ← HOME button — always visible */}
+                <button onClick={()=>setShowReport(false)} style={{
+                  background:'#0a0f1e',border:`1px solid #1a2840`,color:'#445566',
+                  padding:'8px 14px',borderRadius:6,cursor:'pointer',fontSize:11,
+                  fontFamily:'monospace',letterSpacing:1,display:'flex',alignItems:'center',gap:6,
+                  transition:'all .15s',
+                }}
+                  onMouseEnter={e=>{e.currentTarget.style.borderColor='#00cfff66';e.currentTarget.style.color='#00cfff';}}
+                  onMouseLeave={e=>{e.currentTarget.style.borderColor='#1a2840';e.currentTarget.style.color='#445566';}}
+                >← HOME</button>
+                <div>
+                  <div style={{fontSize:16,color:'#b39ddb',fontWeight:700,letterSpacing:2}}>📋 PENTEST REPORT GENERATOR</div>
+                  <div style={{fontSize:10,color:'#445566',marginTop:4}}>Fill in engagement details and findings, then download a professional HTML report</div>
+                </div>
               </div>
               <button onClick={()=>downloadReport(reportFindings,engagementDetails)}
                 style={{background:'linear-gradient(135deg,#7c4dff,#b39ddb)',border:'none',color:'#fff',padding:'10px 20px',borderRadius:6,cursor:'pointer',fontSize:12,fontWeight:700,letterSpacing:1}}>
