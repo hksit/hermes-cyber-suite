@@ -14,7 +14,6 @@ import PentestPipeline from './PentestPipeline';
 
 const TOOLS = [
   { id: 'hermes',     name: 'Hermes Agent',    icon: '🧠', cat: 'CORE',    color: '#00ff88', desc: 'Self-improving AI agent by Nous Research' },
-  { id: 'docker',     name: 'Docker',           icon: '🐳', cat: 'CORE',    color: '#00cfff', desc: 'Sandboxed execution backend' },
   { id: 'nmap',       name: 'Nmap',             icon: '🔍', cat: 'RECON',   color: '#00cfff', desc: 'Network scanner & port mapper' },
   { id: 'wireshark',  name: 'Wireshark',        icon: '📡', cat: 'MONITOR', color: '#ff88cc', desc: 'Live packet capture & analysis' },
   { id: 'metasploit', name: 'Metasploit',       icon: '💣', cat: 'EXPLOIT', color: '#ff4466', desc: 'Full exploitation framework' },
@@ -952,7 +951,6 @@ export default function App() {
             {label:'Sandbox', icon:'🐳', active:showSandbox, color:'#00cfff', onClick:()=>setShowSandbox(true), showLabel:true},
             {label:'Help', icon:'❓', active:showHelp, color:'#00ff88', onClick:()=>setShowHelp(true), showLabel:true},
             {label:'Install Guide', icon:'🚀', active:false, color:'#00cfff', onClick:()=>setShowInstall(true)},
-            {label:'Help', icon:'💬', active:false, color:'#ffd740', onClick:()=>setShowHelp(true)},
             {label:updateState==='done'?'Up to date':updateState==='updating'?'Updating…':'Update', icon:updateState==='done'?'✅':updateState==='idle'?'🔄':updateState==='error'?'⚠️':'⟳', active:false, color:'#00cfff', onClick:runSystemUpdate, showLabel:true},
           ].map((b,i)=>(
             <button key={i} onClick={b.onClick} title={b.label} style={{
