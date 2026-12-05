@@ -7,6 +7,7 @@ import TelegramConnect, { sendTelegram, loadTelegramConfig, TG } from './Telegra
 import HelpFeedback from './HelpFeedback';
 import InstallGuide from './InstallGuide';
 import SandboxManager from './SandboxManager';
+import HelpManual from './HelpManual';
 import ToolLauncher from './ToolLauncher';
 import CommandLibrary from './CommandLibrary';
 
@@ -918,6 +919,7 @@ export default function App() {
             {label:'AI Settings', icon:'⚙', active:false, color:'#445566', onClick:()=>setShowAISettings(true)},
             {label:tgCfg?.enabled?'Telegram ●':'Telegram', icon:'✈️', active:tgCfg?.enabled, color:'#2aabee', onClick:()=>setShowTelegram(true)},
             {label:'Sandbox', icon:'🐳', active:showSandbox, color:'#00cfff', onClick:()=>setShowSandbox(true), showLabel:true},
+            {label:'Help', icon:'❓', active:showHelp, color:'#00ff88', onClick:()=>setShowHelp(true), showLabel:true},
             {label:'Install Guide', icon:'🚀', active:false, color:'#00cfff', onClick:()=>setShowInstall(true)},
             {label:'Help', icon:'💬', active:false, color:'#ffd740', onClick:()=>setShowHelp(true)},
             {label:updateState==='done'?'Up to date':updateState==='updating'?'Updating…':'Update', icon:updateState==='done'?'✅':updateState==='idle'?'🔄':updateState==='error'?'⚠️':'⟳', active:false, color:'#00cfff', onClick:runSystemUpdate, showLabel:true},
@@ -2378,8 +2380,8 @@ export default function App() {
 
       {/* ── HELP & FEEDBACK MODAL ────────────────────────── */}
       {showSandbox && <SandboxManager onClose={()=>setShowSandbox(false)} />}
+      {showHelp && <HelpManual onClose={()=>setShowHelp(false)} />}
 
-      {showHelp && <HelpFeedback onClose={()=>setShowHelp(false)} />}
 
       {/* ── INSTALL GUIDE MODAL ──────────────────────────── */}
       {showInstall && <InstallGuide onClose={()=>setShowInstall(false)} />}
