@@ -90,21 +90,43 @@ else
   SETUP_PID=""
 fi
 
+# ── Start Dashboard (port 3000) ──────────────────────────────
+echo -e "${CYAN}[*] Starting Dashboard on port 3000...${NC}"
+DASHBOARD_DIR="${SCRIPT_DIR}/dashboard"
+DASHBOARD_PID=""
+
+if [ -d "$DASHBOARD_DIR/node_modules" ]; then
+  cd "$DASHBOARD_DIR"
+  BROWSER=none npm start &>/tmp/hermes-dashboard.log &
+  DASHBOARD_PID=$!
+  cd "$SCRIPT_DIR"
+  sleep 3
+  if kill -0 $DASHBOARD_PID 2>/dev/null; then
+    echo -e "${GREEN}[✓] Dashboard started (PID $DASHBOARD_PID)${NC}"
+  else
+    echo -e "${ORANGE}[!] Dashboard failed — run: cd dashboard && npm start${NC}"
+    DASHBOARD_PID=""
+  fi
+else
+  echo -e "${ORANGE}[!] Dashboard not installed — run: cd dashboard && npm install${NC}"
+fi
+
 # ── Summary ──────────────────────────────────────────────────
 echo ""
 echo -e "${CYAN}╔══════════════════════════════════════════════════╗${NC}"
-echo -e "${CYAN}║  APIs RUNNING — open your Hermes dashboard now   ║${NC}"
+echo -e "${CYAN}║      HERMES CYBER SUITE — ALL SERVICES UP        ║${NC}"
 echo -e "${CYAN}╠══════════════════════════════════════════════════╣${NC}"
+echo -e "${CYAN}║${NC}  🌐 Dashboard    →  http://localhost:3000        ${CYAN}║${NC}"
 echo -e "${CYAN}║${NC}  🐳 Sandbox API  →  http://127.0.0.1:7788       ${CYAN}║${NC}"
 echo -e "${CYAN}║${NC}  🔍 Check API    →  http://127.0.0.1:7789       ${CYAN}║${NC}"
 echo -e "${CYAN}║${NC}  🔧 Setup API    →  http://127.0.0.1:7790       ${CYAN}║${NC}"
 echo -e "${CYAN}║${NC}                                                  ${CYAN}║${NC}"
-echo -e "${CYAN}║${NC}  ${ORANGE}Keep this terminal open while using Hermes${NC}     ${CYAN}║${NC}"
-echo -e "${CYAN}║${NC}  Press Ctrl+C to stop all APIs                   ${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}  ${GREEN}Open browser → http://localhost:3000${NC}           ${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}  Press Ctrl+C to stop everything                 ${CYAN}║${NC}"
 echo -e "${CYAN}╚══════════════════════════════════════════════════╝${NC}"
 echo ""
 
 # ── Wait and handle Ctrl+C ───────────────────────────────────
-trap "echo ''; echo -e '${ORANGE}[*] Stopping APIs...${NC}'; kill $SANDBOX_PID $CHECK_PID ${SETUP_PID} 2>/dev/null; echo -e '${GREEN}[✓] Done${NC}'; exit 0" INT TERM
+trap "echo ''; echo -e '${ORANGE}[*] Stopping all services...${NC}'; kill $SANDBOX_PID $CHECK_PID ${SETUP_PID} ${DASHBOARD_PID} 2>/dev/null; echo -e '${GREEN}[✓] Done${NC}'; exit 0" INT TERM
 
 wait $SANDBOX_PID $CHECK_PID
