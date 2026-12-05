@@ -262,38 +262,49 @@ hdr "STEP 6 — Systemd services (auto-start on boot)"
 # ═══════════════════════════════════════════════════════════════════════
 
 # Helper: write one systemd service unit
+# Uses Type=simple (works on ALL systemd versions including old Kali)
 write_service() {
   local NAME="$1" DESC="$2" USER_="$3" EXEC="$4" PKILL_PAT="$5" EXTRA="$6"
+  local HOME_DIR
+  HOME_DIR=$(eval echo "~$USER_" 2>/dev/null || echo "/root")
   cat > "/etc/systemd/system/${NAME}.service" << EOF
 [Unit]
 Description=Hermes — $DESC
-After=network.target docker.service
+After=network.target
 
 [Service]
-Type=exec
+Type=simple
 User=$USER_
 WorkingDirectory=$SCRIPT_DIR
-Environment=HOME=$(eval echo "~$USER_")
+Environment=HOME=${HOME_DIR}
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-ExecStartPre=/bin/bash -c 'pkill -f "$PKILL_PAT" 2>/dev/null; sleep 1; true'
 ExecStart=$EXEC
-Restart=on-failure
+Restart=always
 RestartSec=5
-RestartBurstSec=30
-KillMode=process
+KillMode=control-group
 StandardOutput=journal
 StandardError=journal
-$EXTRA
-
+${EXTRA}
 [Install]
 WantedBy=multi-user.target
 EOF
 }
 
+# Helper: start a process that truly survives terminal close (setsid + disown)
+start_direct() {
+  local SCRIPT="$1" LOG="$2" AS_ROOT="$3"
+  pkill -f "$(basename "$SCRIPT")" 2>/dev/null; sleep 1
+  if [ "$AS_ROOT" = "1" ]; then
+    setsid "$NODE_BIN" "$SCRIPT_DIR/$SCRIPT" >>"$LOG" 2>&1 </dev/null &
+  else
+    sudo -u "$REAL_USER" setsid "$NODE_BIN" "$SCRIPT_DIR/$SCRIPT" >>"$LOG" 2>&1 </dev/null &
+  fi
+  disown $! 2>/dev/null || true
+}
+
 if [ -n "$NODE_BIN" ]; then
   write_service "hermes-sandbox" "Sandbox API (port 7788)" "$REAL_USER" \
-    "$NODE_BIN $SCRIPT_DIR/sandbox/sandbox-api.js" "sandbox-api.js" \
-    "Wants=docker.service"
+    "$NODE_BIN $SCRIPT_DIR/sandbox/sandbox-api.js" "sandbox-api.js" ""
 
   write_service "hermes-check" "Local Check API (port 7789)" "$REAL_USER" \
     "$NODE_BIN $SCRIPT_DIR/sandbox/local-check-api.js" "local-check-api.js" ""
@@ -303,36 +314,32 @@ if [ -n "$NODE_BIN" ]; then
 
   systemctl daemon-reload 2>/dev/null
   systemctl enable hermes-sandbox hermes-check hermes-setup 2>/dev/null
+  # Stop any stale direct processes first so systemd can bind the ports
+  pkill -f "sandbox-api.js" 2>/dev/null
+  pkill -f "local-check-api.js" 2>/dev/null
+  pkill -f "setup-api.js" 2>/dev/null
+  sleep 1
   systemctl restart hermes-sandbox hermes-check hermes-setup 2>/dev/null
-  sleep 4
+  sleep 5
 
-  for SVC_INFO in "hermes-sandbox:7788:Sandbox API" "hermes-check:7789:Check API" "hermes-setup:7790:Setup API"; do
-    SVC="${SVC_INFO%%:*}"; REST="${SVC_INFO#*:}"; PORT="${REST%%:*}"; NAME="${REST#*:}"
-    if systemctl is-active --quiet "$SVC" 2>/dev/null; then
-      ok "$NAME service running (port $PORT)"
+  for SVC_INFO in "hermes-sandbox:7788:Sandbox API:sandbox/sandbox-api.js:0" \
+                  "hermes-check:7789:Check API:sandbox/local-check-api.js:0" \
+                  "hermes-setup:7790:Setup API:sandbox/setup-api.js:1"; do
+    SVC="${SVC_INFO%%:*}"; REST="${SVC_INFO#*:}"
+    PORT="${REST%%:*}";    REST="${REST#*:}"
+    NAME="${REST%%:*}";    REST="${REST#*:}"
+    SCRIPT="${REST%%:*}";  AS_ROOT="${REST##*:}"
+
+    if curl -s --max-time 3 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
+      ok "$NAME running (port $PORT)"
     else
-      warn "$NAME service not running via systemd — starting directly..."
-      # Self-heal: start the process directly as fallback
-      case "$SVC" in
-        hermes-sandbox)
-          sudo -u "$REAL_USER" nohup "$NODE_BIN" "$SCRIPT_DIR/sandbox/sandbox-api.js" \
-            >>/tmp/hermes-sandbox.log 2>&1 &
-          ;;
-        hermes-check)
-          sudo -u "$REAL_USER" nohup "$NODE_BIN" "$SCRIPT_DIR/sandbox/local-check-api.js" \
-            >>/tmp/hermes-check.log 2>&1 &
-          ;;
-        hermes-setup)
-          nohup "$NODE_BIN" "$SCRIPT_DIR/sandbox/setup-api.js" \
-            >>/tmp/hermes-setup.log 2>&1 &
-          ;;
-      esac
-      sleep 2
-      # Check if the port is now responding
+      warn "$NAME not up via systemd — starting as persistent background process..."
+      start_direct "$SCRIPT" "/tmp/hermes-${PORT}.log" "$AS_ROOT"
+      sleep 3
       if curl -s --max-time 3 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
-        ok "$NAME started directly on port $PORT (systemd fallback)"
+        ok "$NAME started (port $PORT) — will restart automatically via systemd on next boot"
       else
-        fail "$NAME could not start — log: /tmp/hermes-${SVC#hermes-}.log"
+        fail "$NAME failed — check: cat /tmp/hermes-${PORT}.log"
       fi
     fi
   done
@@ -390,14 +397,14 @@ Description=Hermes — Dashboard (port 3000)
 After=network.target hermes-sandbox.service
 
 [Service]
-Type=exec
+Type=simple
 User=$REAL_USER
 WorkingDirectory=$DASHBOARD_DIR
 Environment=HOME=$REAL_HOME
 ExecStart=$SERVE_BIN -s build -l 3000
-Restart=on-failure
+Restart=always
 RestartSec=5
-KillMode=process
+KillMode=control-group
 StandardOutput=journal
 StandardError=journal
 
@@ -411,9 +418,10 @@ EOF
       if systemctl is-active --quiet hermes-dashboard 2>/dev/null; then
         ok "Dashboard service running → http://localhost:3000"
       else
-        # Fallback: start directly
-        sudo -u "$REAL_USER" nohup "$SERVE_BIN" -s "$DASHBOARD_DIR/build" -l 3000 \
-          >>/tmp/hermes-dashboard.log 2>&1 &
+        # Fallback: start directly — setsid survives terminal close
+        sudo -u "$REAL_USER" setsid "$SERVE_BIN" -s "$DASHBOARD_DIR/build" -l 3000 \
+          >>/tmp/hermes-3000.log 2>&1 </dev/null &
+        disown $! 2>/dev/null || true
         sleep 2
         ok "Dashboard started directly → http://localhost:3000"
       fi
@@ -425,20 +433,22 @@ EOF
     if [ -d "$DASHBOARD_DIR/node_modules" ]; then
       export BROWSER=none
       cd "$DASHBOARD_DIR"
-      sudo -u "$REAL_USER" nohup npm start >>/tmp/hermes-dashboard.log 2>&1 &
+      sudo -u "$REAL_USER" setsid npm start >>/tmp/hermes-3000.log 2>&1 </dev/null &
+      disown $! 2>/dev/null || true
       cd "$SCRIPT_DIR"
       sleep 5
       if curl -s --max-time 4 "http://localhost:3000" >/dev/null 2>&1; then
         ok "Dev dashboard running → http://localhost:3000"
       else
-        warn "Dashboard taking longer to start — check: tail -f /tmp/hermes-dashboard.log"
+        warn "Dashboard taking longer to start — check: tail -f /tmp/hermes-3000.log"
       fi
     else
       run "Installing dashboard packages first..."
       cd "$DASHBOARD_DIR"
       sudo -u "$REAL_USER" npm install --silent 2>/dev/null
       export BROWSER=none
-      sudo -u "$REAL_USER" nohup npm start >>/tmp/hermes-dashboard.log 2>&1 &
+      sudo -u "$REAL_USER" setsid npm start >>/tmp/hermes-3000.log 2>&1 </dev/null &
+      disown $! 2>/dev/null || true
       cd "$SCRIPT_DIR"
       ok "Dashboard starting in background → http://localhost:3000 (wait ~30s)"
     fi
@@ -484,29 +494,41 @@ NODE_BIN="$(which node)"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REAL_USER="${SUDO_USER:-$USER}"
 
-for SVC_INFO in "hermes-sandbox:7788:sandbox/sandbox-api.js" "hermes-check:7789:sandbox/local-check-api.js" "hermes-setup:7790:sandbox/setup-api.js"; do
-  SVC="${SVC_INFO%%:*}"; REST="${SVC_INFO#*:}"; PORT="${REST%%:*}"; SCRIPT="${REST#*:}"
+for SVC_INFO in "hermes-sandbox:7788:sandbox/sandbox-api.js:0" "hermes-check:7789:sandbox/local-check-api.js:0" "hermes-setup:7790:sandbox/setup-api.js:1"; do
+  SVC="${SVC_INFO%%:*}"; REST="${SVC_INFO#*:}"; PORT="${REST%%:*}"; REST="${REST#*:}"; SCRIPT="${REST%%:*}"; AS_ROOT="${REST##*:}"
   if curl -s --max-time 2 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
     ok "Port $PORT OK"
   else
-    run "Starting $SCRIPT directly..."
-    if [ "$PORT" = "7790" ]; then
-      nohup "$NODE_BIN" "$SCRIPT_DIR/$SCRIPT" >>/tmp/hermes-${SVC}.log 2>&1 &
+    run "Starting $SCRIPT directly (persistent)..."
+    pkill -f "$(basename "$SCRIPT")" 2>/dev/null; sleep 1
+    if [ "$AS_ROOT" = "1" ]; then
+      setsid "$NODE_BIN" "$SCRIPT_DIR/$SCRIPT" >>/tmp/hermes-${PORT}.log 2>&1 </dev/null &
     else
-      sudo -u "$REAL_USER" nohup "$NODE_BIN" "$SCRIPT_DIR/$SCRIPT" >>/tmp/hermes-${SVC}.log 2>&1 &
+      sudo -u "$REAL_USER" setsid "$NODE_BIN" "$SCRIPT_DIR/$SCRIPT" >>/tmp/hermes-${PORT}.log 2>&1 </dev/null &
     fi
-    sleep 2
+    disown $! 2>/dev/null || true
+    sleep 3
     curl -s --max-time 2 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1 \
-      && ok "Port $PORT now OK" || echo -e "${O}  ! Port $PORT still down — check /tmp/hermes-${SVC}.log${N}"
+      && ok "Port $PORT now OK" || echo -e "${O}  ! Port $PORT still down — check /tmp/hermes-${PORT}.log${N}"
   fi
 done
 
 # Restart dashboard if down
+SERVE_BIN="$(which serve 2>/dev/null)"
 if ! curl -s --max-time 2 "http://localhost:3000" >/dev/null 2>&1; then
   run "Starting dashboard..."
-  systemctl restart hermes-dashboard 2>/dev/null || \
-    (cd "$SCRIPT_DIR/dashboard" && BROWSER=none nohup npm start >>/tmp/hermes-dashboard.log 2>&1 &)
-  sleep 3
+  systemctl restart hermes-dashboard 2>/dev/null
+  sleep 2
+  if ! curl -s --max-time 2 "http://localhost:3000" >/dev/null 2>&1; then
+    if [ -n "$SERVE_BIN" ] && [ -d "$SCRIPT_DIR/dashboard/build" ]; then
+      setsid "$SERVE_BIN" -s "$SCRIPT_DIR/dashboard/build" -l 3000 >>/tmp/hermes-3000.log 2>&1 </dev/null &
+      disown $! 2>/dev/null || true
+    else
+      cd "$SCRIPT_DIR/dashboard" && BROWSER=none setsid npm start >>/tmp/hermes-3000.log 2>&1 </dev/null &
+      disown $! 2>/dev/null || true
+    fi
+    sleep 4
+  fi
 fi
 
 echo ""

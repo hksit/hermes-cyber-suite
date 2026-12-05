@@ -72,24 +72,26 @@ fi
 
 # ── STEP 4: Fallback — start APIs directly if systemd didn't work ─────
 API_UP=0
-for PORT_INFO in "7788:sandbox/sandbox-api.js" "7789:sandbox/local-check-api.js" "7790:sandbox/setup-api.js"; do
-  PORT="${PORT_INFO%%:*}"; SCRIPT="${PORT_INFO##*:}"
+for PORT_INFO in "7788:sandbox/sandbox-api.js:0" "7789:sandbox/local-check-api.js:0" "7790:sandbox/setup-api.js:1"; do
+  PORT="${PORT_INFO%%:*}"; REST="${PORT_INFO#*:}"; SCRIPT="${REST%%:*}"; AS_ROOT="${REST##*:}"
   if curl -s --max-time 2 "http://localhost:${PORT}/health" >/dev/null 2>&1; then
     echo -e "  ${G}✓ Port $PORT — OK${N}"
     API_UP=$((API_UP+1))
   else
-    echo -e "  ${O}! Port $PORT not responding — starting directly...${N}"
-    if [ "$PORT" = "7790" ]; then
-      sudo nohup "$NODE_BIN" "$SCRIPT_DIR/$SCRIPT" >>/tmp/hermes-setup.log 2>&1 &
+    echo -e "  ${O}! Port $PORT not responding — starting (persistent)...${N}"
+    pkill -f "$(basename "$SCRIPT")" 2>/dev/null; sleep 1
+    if [ "$AS_ROOT" = "1" ]; then
+      setsid "$NODE_BIN" "$SCRIPT_DIR/$SCRIPT" >>/tmp/hermes-${PORT}.log 2>&1 </dev/null &
     else
-      nohup "$NODE_BIN" "$SCRIPT_DIR/$SCRIPT" >>/tmp/hermes-${PORT}.log 2>&1 &
+      sudo -u "$REAL_USER" setsid "$NODE_BIN" "$SCRIPT_DIR/$SCRIPT" >>/tmp/hermes-${PORT}.log 2>&1 </dev/null &
     fi
-    sleep 2
+    disown $! 2>/dev/null || true
+    sleep 3
     if curl -s --max-time 2 "http://localhost:${PORT}/health" >/dev/null 2>&1; then
       echo -e "  ${G}✓ Port $PORT — started${N}"
       API_UP=$((API_UP+1))
     else
-      echo -e "  ${R}✗ Port $PORT — failed to start${N}"
+      echo -e "  ${R}✗ Port $PORT — check: cat /tmp/hermes-${PORT}.log${N}"
     fi
   fi
 done
@@ -106,7 +108,8 @@ elif systemctl is-active --quiet hermes-dashboard 2>/dev/null; then
   sleep 2
   DASH_UP=1
 elif command -v serve &>/dev/null && [ -d "$SCRIPT_DIR/dashboard/build" ]; then
-  nohup serve -s "$SCRIPT_DIR/dashboard/build" -l 3000 >>/tmp/hermes-dashboard.log 2>&1 &
+  setsid serve -s "$SCRIPT_DIR/dashboard/build" -l 3000 >>/tmp/hermes-3000.log 2>&1 </dev/null &
+  disown $! 2>/dev/null || true
   sleep 2
   echo -e "  ${G}✓ Dashboard started (production build)${N}"
   DASH_UP=1
@@ -114,7 +117,8 @@ elif [ -d "$SCRIPT_DIR/dashboard/node_modules" ]; then
   echo -e "  ${O}  Starting dev server (takes ~20 seconds)...${N}"
   cd "$SCRIPT_DIR/dashboard"
   export BROWSER=none
-  nohup npm start >>/tmp/hermes-dashboard.log 2>&1 &
+  setsid npm start >>/tmp/hermes-3000.log 2>&1 </dev/null &
+  disown $! 2>/dev/null || true
   cd "$SCRIPT_DIR"
   # Wait up to 30s for it to come up
   for i in $(seq 1 15); do
