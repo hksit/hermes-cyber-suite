@@ -71,6 +71,25 @@ else
   echo -e "${RED}[✗] Local Check API failed to start${NC}"
 fi
 
+# ── Start Setup API (port 7790) — requires sudo for install steps ─
+echo -e "${CYAN}[*] Starting Setup API on port 7790...${NC}"
+# Run as root if available (needed for apt-get, systemctl, etc.)
+if [ "$(id -u)" -eq 0 ]; then
+  node "${SCRIPT_DIR}/sandbox/setup-api.js" &
+  SETUP_PID=$!
+else
+  sudo node "${SCRIPT_DIR}/sandbox/setup-api.js" &
+  SETUP_PID=$!
+fi
+sleep 1
+
+if kill -0 $SETUP_PID 2>/dev/null; then
+  echo -e "${GREEN}[✓] Setup API started (PID $SETUP_PID)${NC}"
+else
+  echo -e "${ORANGE}[!] Setup API not started (needs sudo) — install buttons will show copy mode${NC}"
+  SETUP_PID=""
+fi
+
 # ── Summary ──────────────────────────────────────────────────
 echo ""
 echo -e "${CYAN}╔══════════════════════════════════════════════════╗${NC}"
@@ -78,13 +97,14 @@ echo -e "${CYAN}║  APIs RUNNING — open your Hermes dashboard now   ║${NC}"
 echo -e "${CYAN}╠══════════════════════════════════════════════════╣${NC}"
 echo -e "${CYAN}║${NC}  🐳 Sandbox API  →  http://127.0.0.1:7788       ${CYAN}║${NC}"
 echo -e "${CYAN}║${NC}  🔍 Check API    →  http://127.0.0.1:7789       ${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}  🔧 Setup API    →  http://127.0.0.1:7790       ${CYAN}║${NC}"
 echo -e "${CYAN}║${NC}                                                  ${CYAN}║${NC}"
 echo -e "${CYAN}║${NC}  ${ORANGE}Keep this terminal open while using Hermes${NC}     ${CYAN}║${NC}"
-echo -e "${CYAN}║${NC}  Press Ctrl+C to stop both APIs                  ${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}  Press Ctrl+C to stop all APIs                   ${CYAN}║${NC}"
 echo -e "${CYAN}╚══════════════════════════════════════════════════╝${NC}"
 echo ""
 
 # ── Wait and handle Ctrl+C ───────────────────────────────────
-trap "echo ''; echo -e '${ORANGE}[*] Stopping APIs...${NC}'; kill $SANDBOX_PID $CHECK_PID 2>/dev/null; echo -e '${GREEN}[✓] Done${NC}'; exit 0" INT TERM
+trap "echo ''; echo -e '${ORANGE}[*] Stopping APIs...${NC}'; kill $SANDBOX_PID $CHECK_PID ${SETUP_PID} 2>/dev/null; echo -e '${GREEN}[✓] Done${NC}'; exit 0" INT TERM
 
 wait $SANDBOX_PID $CHECK_PID
