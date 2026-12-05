@@ -625,7 +625,7 @@ export default function App() {
           {/* Category filter — vertical dots */}
           <div style={{padding:'8px 0',borderBottom:`1px solid #0f1e30`,display:'flex',flexDirection:'column',alignItems:'center',gap:4}}>
             {[['ALL','#556677'],['RECON','#00cfff'],['EXPLOIT','#ff4466'],['WEB','#ffaa00'],['WIRELESS','#bb88ff'],['SKILLS','#00ff88']].map(([c,col])=>(
-              <button key={c} onClick={()=>{setCat(c);setSidebarOpen(true);}} title={c} style={{
+              <button key={c} onClick={()=>{setCat(c);setActiveTool(null);setSidebarOpen(true);}} title={c} style={{
                 width:36,height:c===cat?26:20,borderRadius:3,
                 border:`1px solid ${cat===c?col:col+'22'}`,
                 background: cat===c ? col+'22' : 'transparent',
@@ -642,7 +642,10 @@ export default function App() {
               const isActive = activeTool===t.id;
               const stColor = {[STATUS.PENDING]:'#2a3a4a',[STATUS.INSTALLING]:'#ffaa00',[STATUS.INSTALLED]:'#00ff88',[STATUS.RUNNING]:'#00cfff',[STATUS.FAILED]:'#ff4466'}[t.status];
               return (
-                <button key={t.id} title={t.name} onClick={()=>{setActiveTool(isActive?null:t.id);setToolTarget('');setSidebarOpen(true);}} style={{
+                <button key={t.id} title={t.name} onClick={()=>{
+                  if(isActive){setActiveTool(null);setSidebarOpen(false);}
+                  else{setActiveTool(t.id);setToolTarget('');setToolCmdInput('');setSidebarOpen(false);}
+                }} style={{
                   width:38,height:38,borderRadius:6,cursor:'pointer',
                   background: isActive ? t.color+'22' : 'transparent',
                   border:`1px solid ${isActive?t.color:stColor+'44'}`,
@@ -664,8 +667,8 @@ export default function App() {
           </div>
         </div>
 
-        {/* ── SLIDE-OUT TOOL PANEL — 200px, overlaps work area ── */}
-        {sidebarOpen && (
+        {/* ── SLIDE-OUT TOOL BROWSER — only shown when NO tool is active ── */}
+        {sidebarOpen && !activeTool && (
           <div style={{
             width:200,background:'#07090f',borderRight:`1px solid #0f1e30`,
             display:'flex',flexDirection:'column',overflow:'hidden',flexShrink:0,
@@ -673,18 +676,15 @@ export default function App() {
           }}>
             {/* Panel header */}
             <div style={{padding:'8px 10px',borderBottom:`1px solid #0f1e30`,display:'flex',alignItems:'center',justifyContent:'space-between',flexShrink:0}}>
-              <span style={{fontSize:8,color:'#445566',letterSpacing:2,fontFamily:'monospace'}}>
-                {activeTool ? (()=>{const t=tools.find(x=>x.id===activeTool);return t?`${t.icon} ${t.name.toUpperCase()}`:cat;})() : cat}
-              </span>
+              <span style={{fontSize:8,color:'#445566',letterSpacing:2,fontFamily:'monospace'}}>{cat} TOOLS</span>
               <button onClick={()=>setSidebarOpen(false)} style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:12,lineHeight:1,padding:0}}>✕</button>
             </div>
 
-            {/* Tool list */}
+            {/* Tool list — browse only, clicking opens the tool */}
             <div style={{flex:1,overflowY:'auto',padding:'4px',scrollbarWidth:'thin',scrollbarColor:'#1a2840 transparent'}}>
               {(cat==='ALL'?tools:tools.filter(t=>t.cat===cat)).map(t=>{
               const isRunning    = t.status===STATUS.RUNNING;
               const isInstalling = t.status===STATUS.INSTALLING;
-              const isActive     = activeTool===t.id;
               const stColor = {
                 [STATUS.PENDING]:'#2a3a4a',
                 [STATUS.INSTALLING]:'#ffaa00',
@@ -694,23 +694,23 @@ export default function App() {
               }[t.status];
               return (
                 <button key={t.id}
-                  onClick={()=>{ setActiveTool(isActive?null:t.id); setToolTarget(''); setToolCmdInput(''); }}
+                  onClick={()=>{ setActiveTool(t.id); setToolTarget(''); setToolCmdInput(''); setSidebarOpen(false); }}
                   style={{
                     width:'100%', marginBottom:2, padding:'6px 8px',
-                    background: isActive ? t.color+'18' : 'transparent',
-                    border:`1px solid ${isActive ? t.color : '#0f1e30'}`,
-                    borderLeft:`2px solid ${isActive ? t.color : stColor}`,
+                    background:'transparent',
+                    border:`1px solid #0f1e30`,
+                    borderLeft:`2px solid ${stColor}`,
                     borderRadius:4, cursor:'pointer', textAlign:'left',
-                    boxShadow: isActive ? `0 0 10px ${t.color}22` : 'none',
                     transition:'all .15s',
                   }}
+                  onMouseEnter={e=>{e.currentTarget.style.background=t.color+'12';e.currentTarget.style.borderColor=t.color+'44';}}
+                  onMouseLeave={e=>{e.currentTarget.style.background='transparent';e.currentTarget.style.borderColor='#0f1e30';}}
                 >
                   <div style={{display:'flex',alignItems:'center',gap:6}}>
                     <span style={{fontSize:14,lineHeight:1,flexShrink:0}}>{t.icon}</span>
                     <div style={{flex:1,minWidth:0}}>
                       <div style={{
-                        fontSize:9, fontWeight: isActive?700:400,
-                        color: isActive ? t.color : isRunning ? t.color : '#8899aa',
+                        fontSize:9, color: isRunning ? t.color : '#8899aa',
                         fontFamily:'monospace', letterSpacing:0.3,
                         overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap',
                       }}>{t.name}</div>
@@ -734,14 +734,16 @@ export default function App() {
 
         {/* ── WORK AREA — takes all remaining space ──────────── */}
         <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden',background:BG}}>
-          {/* sidebar toggle always visible */}
-          <div style={{position:'absolute',left:sidebarOpen?250:50,top:8,zIndex:20}}>
-            <button onClick={()=>setSidebarOpen(v=>!v)} title="Toggle tool list" style={{
-              background:'#0a0e1a',border:'1px solid #1a2840',color:'#445566',
-              width:16,height:28,borderRadius:3,cursor:'pointer',fontSize:9,
-              display:'flex',alignItems:'center',justifyContent:'center',
-            }}>{sidebarOpen?'‹':'›'}</button>
-          </div>
+          {/* sidebar toggle — only shown when no tool is active (browse mode) */}
+          {!activeTool && (
+            <div style={{position:'absolute',left:sidebarOpen?250:50,top:8,zIndex:20}}>
+              <button onClick={()=>setSidebarOpen(v=>!v)} title="Browse tools" style={{
+                background:'#0a0e1a',border:'1px solid #1a2840',color:'#445566',
+                width:16,height:28,borderRadius:3,cursor:'pointer',fontSize:9,
+                display:'flex',alignItems:'center',justifyContent:'center',
+              }}>{sidebarOpen?'‹':'›'}</button>
+            </div>
+          )}
 
           {/* BELOW — old sidebar section placeholder so layout compiles */}
           <div style={{display:'none'}}>
