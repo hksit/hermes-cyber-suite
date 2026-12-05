@@ -255,6 +255,11 @@ rm -f /etc/systemd/system/hermes-api.service 2>/dev/null || true
 sleep 1
 ok "Old processes cleared"
 
+# Pre-create log files owned by the real user so sudo runs can write to them
+for _LOG in /tmp/hermes-sandbox.log /tmp/hermes-7788.log /tmp/hermes-7789.log /tmp/hermes-7790.log /tmp/hermes-3000.log /tmp/hermes-dashboard.log; do
+  touch "$_LOG" 2>/dev/null && chown "$REAL_USER:$REAL_USER" "$_LOG" 2>/dev/null || true
+done
+
 done_hdr
 
 # ═══════════════════════════════════════════════════════════════════════
@@ -336,8 +341,8 @@ if [ -n "$NODE_BIN" ]; then
     else
       warn "$NAME not up via systemd — starting as persistent background process..."
       start_direct "$SCRIPT" "/tmp/hermes-${PORT}.log" "$AS_ROOT"
-      sleep 3
-      if curl -s --max-time 3 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
+      sleep 8
+      if curl -s --max-time 5 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
         ok "$NAME started (port $PORT) — will restart automatically via systemd on next boot"
       else
         fail "$NAME failed — check: cat /tmp/hermes-${PORT}.log"
