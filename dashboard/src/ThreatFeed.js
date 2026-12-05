@@ -10,7 +10,7 @@ const REFRESH_MS = 60 * 60 * 1000; // re-check every hour in-session
 const NVD_API = 'https://services.nvd.nist.gov/rest/json/cves/2.0?resultsPerPage=8&cvssV3Severity=CRITICAL';
 const CISA_API = 'https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json';
 
-const SEV_COLOR = {
+const SEV_COLOR = { // eslint-disable-line no-unused-vars
   CRITICAL: '#ff1744',
   HIGH:     '#ff5252',
   MEDIUM:   '#ffd740',

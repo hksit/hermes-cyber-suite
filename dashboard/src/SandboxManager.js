@@ -17,7 +17,7 @@ const CHECK_API   = `${BASE}:7789`;
 const SETUP_API   = `${BASE}:7790`;
 
 const BG = '#080b14', BG2 = '#090d18', BG3 = '#0d1525', BORDER = '#1a2840';
-const GREEN = '#00ff88', CYAN = '#00cfff', ORANGE = '#ffaa00', RED = '#ff4466', PURPLE = '#bb88ff';
+const GREEN = '#00ff88', CYAN = '#00cfff', ORANGE = '#ffaa00', RED = '#ff4466'; // PURPLE = '#bb88ff' — reserved
 
 const lc = t => ({ head:CYAN, ok:GREEN, err:RED, warn:ORANGE, cmd:'#ffd740', dim:'#334455', out:'#c8d8e8', info:'#778899' }[t] || '#c8d8e8');
 

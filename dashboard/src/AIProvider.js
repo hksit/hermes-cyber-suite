@@ -5,7 +5,7 @@
  * Keys stored in localStorage only — never sent anywhere except chosen provider.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState } from 'react';
 
 const BG = '#080b14', BG2 = '#090d18', BG3 = '#0d1525', BORDER = '#1a2840';
 

@@ -5,7 +5,7 @@
  */
 import React, { useState } from 'react';
 
-const BG = '#080b14', BG2 = '#090d18', BG3 = '#0d1525', BORDER = '#1a2840';
+const _BG = '#080b14', BG2 = '#090d18', BG3 = '#0d1525', BORDER = '#1a2840'; // eslint-disable-line no-unused-vars
 
 // ── 15 commands per tool ──────────────────────────────────────────────────────
 const LIBRARY = {

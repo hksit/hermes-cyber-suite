@@ -4,11 +4,11 @@ import ThreatFeed from './ThreatFeed';
 import AIAssistant from './AIAssistant';
 import AIProviderSettings from './AIProvider';
 import TelegramConnect, { sendTelegram, loadTelegramConfig, TG } from './TelegramConnect';
-import HelpFeedback from './HelpFeedback';
+// import HelpFeedback from './HelpFeedback'; // reserved for future feedback widget
 import InstallGuide from './InstallGuide';
 import SandboxManager from './SandboxManager';
 import HelpManual from './HelpManual';
-import ToolLauncher from './ToolLauncher';
+// import ToolLauncher from './ToolLauncher'; // reserved for tool launcher panel
 import CommandLibrary from './CommandLibrary';
 import PentestPipeline from './PentestPipeline';
 
@@ -30,7 +30,7 @@ const TOOLS = [
   { id: 'codeaudit',  name: 'Code Audit Skill', icon: '🔬', cat: 'SKILLS',  color: '#00ff88', desc: 'SAST scanning & auto-patching' },
 ];
 
-const CATS = ['ALL','CORE','RECON','EXPLOIT','WEB','WIRELESS','MONITOR','SKILLS'];
+// const CATS = ['ALL','CORE','RECON','EXPLOIT','WEB','WIRELESS','MONITOR','SKILLS']; // reserved for category filter
 const STATUS = { PENDING:'PENDING', INSTALLING:'INSTALLING', INSTALLED:'INSTALLED', RUNNING:'RUNNING', FAILED:'FAILED' };
 
 const BG='#080b14', BG2='#090d18', BG3='#0d1525', BORDER='#1a2840';
@@ -183,14 +183,14 @@ export default function App() {
   const [toolOutput, setToolOutput] = useState({}); // { toolId: [lines] }
   const [toolCmdInput, setToolCmdInput] = useState('');
   const [toolRunning, setToolRunning] = useState({}); // { toolId: bool }
-  const [toolRunStart, setToolRunStart] = useState({}); // { toolId: timestamp }
+  const [, setToolRunStart] = useState({}); // { toolId: timestamp } — write-only timer tracking
   const [toolRunElapsed, setToolRunElapsed] = useState({}); // { toolId: seconds }
   const toolTimerRef = React.useRef({});
   const [scanResults, setScanResults] = useState([]); // saved scan result history
   const [selectedResult, setSelectedResult] = useState(null); // id of expanded result
   const [autoAI, setAutoAI] = useState(() => localStorage.getItem('hermes_autoai') !== 'false');
   const [autoTelegram, setAutoTelegram] = useState(() => localStorage.getItem('hermes_autotg') !== 'false');
-  const [chainQueue, setChainQueue] = useState([]); // for recon chain
+  useState([]); // chainQueue — for recon chain, reserved for future use
   const [logs, setLogs] = useState(['[SYS] Hermes Cybersecurity Control Center initialised','[SYS] Ready — click Install to begin']);
   const [packets, setPackets] = useState([]);
   const [wireshark, setWireshark] = useState(false);
@@ -205,7 +205,7 @@ export default function App() {
   const [updateModal, setUpdateModal] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(localStorage.getItem('hermes_last_update') || null);
   const [toast, setToast] = useState(null); // { msg, color }
-  const [showAI, setShowAI] = useState(false);
+  useState(false); // showAI — reserved for AI panel toggle
   const [updateAvailable, setUpdateAvailable] = useState(null); // { latestCommit, latestDate, changelog }
   const [updateBannerDismissed, setUpdateBannerDismissed] = useState(false);
   const [showAISettings, setShowAISettings] = useState(false);
@@ -244,9 +244,9 @@ export default function App() {
     const isMac = /Macintosh/.test(ua);
     const isLinux = /Linux/.test(ua);
     const isSecureCtx = window.isSecureContext; // HTTPS or localhost
-    const hasServiceWorker = 'serviceWorker' in navigator;
-    const hasCsp = !!document.querySelector('meta[http-equiv="Content-Security-Policy"]');
-    const cookieSecure = !document.cookie.includes('HttpOnly=false');
+    const _hasServiceWorker = 'serviceWorker' in navigator; // eslint-disable-line no-unused-vars
+    const _hasCsp = !!document.querySelector('meta[http-equiv="Content-Security-Policy"]'); // eslint-disable-line no-unused-vars
+    const _cookieSecure = !document.cookie.includes('HttpOnly=false'); // eslint-disable-line no-unused-vars
     const browserVer = (() => {
       const m = ua.match(/Chrome\/(\d+)/)||ua.match(/Firefox\/(\d+)/)||ua.match(/Safari\/(\d+)/);
       return m ? parseInt(m[1]) : 0;
@@ -370,8 +370,8 @@ export default function App() {
         'dsregcmd /status                             # check device Azure AD join + MFA state',
       ],
       linux: [
-        'grep -r "pam_google_authenticator\|pam_duo\|pam_oath" /etc/pam.d/  # MFA PAM modules',
-        'sshd -T | grep -i "authentication\|pubkey\|password"  # SSH auth methods',
+        'grep -rE "pam_google_authenticator|pam_duo|pam_oath" /etc/pam.d/  # MFA PAM modules',
+        'sshd -T | grep -iE "authentication|pubkey|password"  # SSH auth methods',
         'grep "AuthenticationMethods" /etc/ssh/sshd_config     # must show publickey,keyboard-interactive',
       ],
       tool: 'Try SSH login with password only — if MFA enforced, it should require OTP or hardware key',
@@ -472,10 +472,10 @@ export default function App() {
       ],
       linux: [
         '# Check rsync / cron backup jobs:',
-        'crontab -l | grep -i "rsync\|backup\|dump"',
+        'crontab -l | grep -iE "rsync|backup|dump"',
         'cat /etc/cron.d/* | grep -i backup',
         '# Check if backup destination is mounted:',
-        'mount | grep -i "backup\|nas\|nfs\|cifs"',
+        'mount | grep -iE "backup|nas|nfs|cifs"',
         '# Check recent backup files:',
         'find /backup /mnt/backup -name "*.tar.gz" -newer /tmp -mtime -1 2>/dev/null | head',
         '# Verify backup integrity:',
@@ -528,7 +528,6 @@ export default function App() {
   const runLocalCheck = (checkId) => {
     setE8RunOutput(o => ({ ...o, [checkId]: { lines: ['[*] Connecting to local check API...'], running: true } }));
     const checkBase = getCheckApiBase();
-    const es = new EventSource(`${checkBase}:7789/run`);
     // EventSource is GET-only — use fetch + SSE via ReadableStream
     fetch(`${checkBase}:7789/run`, {
       method: 'POST',
@@ -760,7 +759,7 @@ export default function App() {
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
-          dec.decode(value).split('\n').filter(l=>l.startsWith('data: ')).forEach(l => {
+          dec.decode(value).split('\n').filter(l=>l.startsWith('data: ')).forEach(l => { // eslint-disable-line no-loop-func
             try {
               const d = JSON.parse(l.slice(6));
               if (d.type === 'line')    ulog(`  ${d.text}`, d.level==='ok'?'#00ff88':d.level==='err'?'#ff4466':'#c8d8e8');
@@ -828,7 +827,7 @@ export default function App() {
     addLog(`[STOP] ${TOOLS.find(t=>t.id===id).name} stopped`);
   };
 
-  const reset = (id) => {
+  const _reset = (id) => { // eslint-disable-line no-unused-vars
     setTools(ts=>ts.map(t=>t.id===id?{...t,status:STATUS.PENDING,progress:0}:t));
     addLog(`[RESET] ${TOOLS.find(t=>t.id===id).name} reset`);
   };
@@ -843,7 +842,7 @@ export default function App() {
 
   useEffect(()=>{
     if(wireshark){
-      const iface=['eth0','wlan0','lo'];
+      const _iface=['eth0','wlan0','lo']; // eslint-disable-line no-unused-vars
       const types=['TCP','UDP','HTTP','DNS','ARP','ICMP'];
       wsRef.current=setInterval(()=>{
         const suspicious=Math.random()>0.8;
@@ -896,7 +895,7 @@ export default function App() {
     return () => clearTimeout(t);
   }, []); // eslint-disable-line
 
-  const visible = cat==='ALL'?tools:tools.filter(t=>t.cat===cat);
+  const _visible = cat==='ALL'?tools:tools.filter(t=>t.cat===cat); // eslint-disable-line no-unused-vars
   const counts = {
     installed: tools.filter(t=>t.status===STATUS.INSTALLED||t.status===STATUS.RUNNING).length,
     pending:   tools.filter(t=>t.status===STATUS.PENDING).length,
@@ -904,7 +903,7 @@ export default function App() {
     failed:    tools.filter(t=>t.status===STATUS.FAILED).length,
   };
 
-  const statusColor = s => ({
+  const _statusColor = s => ({ // eslint-disable-line no-unused-vars
     [STATUS.PENDING]:'#445566',[STATUS.INSTALLING]:'#ffaa00',
     [STATUS.INSTALLED]:'#00ff88',[STATUS.RUNNING]:'#00cfff',[STATUS.FAILED]:'#ff4466'
   }[s]||'#445566');
@@ -1210,7 +1209,6 @@ export default function App() {
           {/* Tab bar */}
           <div style={{display:'flex',borderBottom:`1px solid #0f1e30`,background:'#060810',flexShrink:0,paddingLeft:24}}>
             {activeTool && (() => {
-              const at = tools.find(t=>t.id===activeTool);
               return (
                 <button onClick={()=>setActiveTool(null)} style={{
                   padding:'8px 12px',background:'transparent',border:'none',

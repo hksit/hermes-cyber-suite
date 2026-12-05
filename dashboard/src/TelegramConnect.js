@@ -10,7 +10,7 @@
  *   Hermes sends alerts, CVEs, lab completions straight to their Telegram
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 
 const BG2 = '#090d18', BG3 = '#0d1525', BORDER = '#1a2840';
 const STORAGE_KEY = 'hermes_telegram';

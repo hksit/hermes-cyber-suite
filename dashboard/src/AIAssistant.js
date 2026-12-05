@@ -50,7 +50,7 @@ export default function AIAssistant({ onOpenSettings, externalPrompt, onExternal
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const [, setError] = useState(null); // error display reserved for future toast integration
   const bottomRef = useRef(null);
   const inputRef = useRef(null);
 

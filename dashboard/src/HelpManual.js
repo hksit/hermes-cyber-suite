@@ -47,7 +47,7 @@ const Table = ({headers, rows}) => (
 
 const AsciiBox = ({title,lines}) => (
   <div style={{background:'#000',border:`1px solid ${GREEN}33`,borderRadius:6,padding:12,marginTop:8,marginBottom:12,fontFamily:'monospace',fontSize:10,lineHeight:1.8}}>
-    {title && <div style={{color:GREEN,marginBottom:6,fontWeight:700,letterSpacing:1}}>// {title}</div>}
+    {title && <div style={{color:GREEN,marginBottom:6,fontWeight:700,letterSpacing:1}}>{'//'} {title}</div>}
     {lines.map((l,i)=><div key={i} style={{color:l.startsWith('//')?'#334455':l.startsWith('[')?CYAN:l.includes('▶')||l.includes('✓')?GREEN:'#aabbcc'}}>{l}</div>)}
   </div>
 );
