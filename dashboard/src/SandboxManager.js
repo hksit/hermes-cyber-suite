@@ -1,24 +1,25 @@
 /**
- * SandboxManager.js
- * 4 setup buttons — click each one, it runs automatically.
- * After Step 4, START SANDBOX just works forever.
+ * SandboxManager.js — Smart self-healing sandbox panel
+ *
+ * Auto-detects problems (port down, sudo needed, Docker missing)
+ * and shows one-click FIX buttons. No terminal needed.
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 
-// ── API base URLs — read from localStorage so Windows/Mac users
-//    can point to their remote Kali VPS instead of 127.0.0.1
 function getApiBase() {
-  try {
-    const saved = localStorage.getItem('hermes_api_host');
-    if (saved) return saved.replace(/\/$/, '');
-  } catch(e) {}
+  try { const s = localStorage.getItem('hermes_api_host'); if (s) return s.replace(/\/$/, ''); } catch (e) {}
   return 'http://127.0.0.1';
 }
-const SANDBOX_API  = `${getApiBase()}:7788`;
-const SETUP_API    = `${getApiBase()}:7790`;
+const BASE        = getApiBase();
+const SANDBOX_API = `${BASE}:7788`;
+const CHECK_API   = `${BASE}:7789`;
+const SETUP_API   = `${BASE}:7790`;
+
 const BG = '#080b14', BG2 = '#090d18', BG3 = '#0d1525', BORDER = '#1a2840';
-const GREEN = '#00ff88', CYAN = '#00cfff', ORANGE = '#ffaa00', RED = '#ff4466';
+const GREEN = '#00ff88', CYAN = '#00cfff', ORANGE = '#ffaa00', RED = '#ff4466', PURPLE = '#bb88ff';
+
+const lc = t => ({ head:CYAN, ok:GREEN, err:RED, warn:ORANGE, cmd:'#ffd740', dim:'#334455', out:'#c8d8e8', info:'#778899' }[t] || '#c8d8e8');
 
 const QUICK_SCANS = [
   { label: '🔍 Nmap Quick Scan',   cmd: t => `nmap -sV -F ${t}`,            tag: 'RECON' },
@@ -29,123 +30,118 @@ const QUICK_SCANS = [
   { label: '📡 DNS Recon',         cmd: t => `dnsrecon -d ${t}`,            tag: 'RECON' },
 ];
 
-// Step states: 'idle' | 'running' | 'done' | 'error'
-const STEPS = [
-  { id: 'node',    icon: '1️⃣', label: 'Install Node.js',      color: CYAN   },
-  { id: 'docker',  icon: '2️⃣', label: 'Install Docker',       color: CYAN   },
-  { id: 'apis',    icon: '3️⃣', label: 'Start APIs',           color: GREEN  },
-  { id: 'autostart',icon:'4️⃣', label: 'Auto-start on Boot',   color: ORANGE },
-];
+// ── Port health check ─────────────────────────────────────────────────────────
+async function checkPort(url, timeout = 3000) {
+  try {
+    const r = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+    return r.ok || r.status < 500;
+  } catch { return false; }
+}
 
 export default function SandboxManager({ onClose }) {
-  const [sandboxStatus, setSandboxStatus] = useState(null);
-  const [loading, setLoading]             = useState(true);
-  const [stepState, setStepState]         = useState({ node:'idle', docker:'idle', apis:'idle', autostart:'idle' });
-  const [activeStep, setActiveStep]       = useState(null);  // which step is streaming
-  const [setupOutput, setSetupOutput]     = useState([]);     // setup terminal lines
-  const [scanOutput, setScanOutput]       = useState([]);     // scan terminal lines
-  const [running, setRunning]             = useState(false);
-  const [target, setTarget]               = useState('localhost');
-  const [customCmd, setCustomCmd]         = useState('');
+
+  // ── Diagnostic state ─────────────────────────────────────────────────────
+  const [diag, setDiag] = useState({
+    checking: true,
+    sandbox: null,   // true/false
+    checkApi: null,
+    setupApi: null,
+    docker: null,
+    sandboxRunning: false,
+    sandboxStatus: null,
+  });
+
+  // ── UI state ─────────────────────────────────────────────────────────────
+  const [view, setView]           = useState('diag'); // 'diag' | 'setup' | 'scan'
+  const [setupLines, setSetupLines] = useState([]);
+  const [scanLines, setScanLines]   = useState([]);
+  const [fixRunning, setFixRunning] = useState(null); // which fix is running
+  const [scanRunning, setScanRunning] = useState(false);
+  const [target, setTarget]         = useState('localhost');
+  const [customCmd, setCustomCmd]   = useState('');
   const setupRef = useRef(null);
   const scanRef  = useRef(null);
 
-  const isOnline  = sandboxStatus?.available === true;
-  const isOffline = !loading && sandboxStatus?.status === 'api_offline';
+  useEffect(() => { if (setupRef.current) setupRef.current.scrollTop = setupRef.current.scrollHeight; }, [setupLines]);
+  useEffect(() => { if (scanRef.current)  scanRef.current.scrollTop  = scanRef.current.scrollHeight;  }, [scanLines]);
 
-  // ── Poll sandbox status ──────────────────────────────────
-  const checkStatus = async () => {
-    try {
-      const r = await fetch(`${SANDBOX_API}/status`, { signal: AbortSignal.timeout(3000) });
-      setSandboxStatus(await r.json());
-    } catch {
-      setSandboxStatus({ available: false, status: 'api_offline' });
+  const addSetup = (text, type = 'info') => setSetupLines(o => [...o, { text, type, ts: new Date().toLocaleTimeString() }]);
+  const addScan  = (text, type = 'info') => setScanLines(o  => [...o, { text, type, ts: new Date().toLocaleTimeString() }]);
+
+  // ── Run full diagnostic ───────────────────────────────────────────────────
+  const runDiag = useCallback(async () => {
+    setDiag(d => ({ ...d, checking: true }));
+    const [sandbox, checkApi, setupApi] = await Promise.all([
+      checkPort(`${SANDBOX_API}/health`),
+      checkPort(`${CHECK_API}/health`),
+      checkPort(`${SETUP_API}/health`),
+    ]);
+    let sandboxRunning = false, sandboxStatus = null, docker = null;
+    if (sandbox) {
+      try {
+        const r = await fetch(`${SANDBOX_API}/status`, { signal: AbortSignal.timeout(3000) });
+        sandboxStatus = await r.json();
+        sandboxRunning = sandboxStatus?.available === true;
+        docker = true;
+      } catch { docker = false; }
+    } else {
+      docker = null; // unknown
     }
-    setLoading(false);
-  };
-
-  useEffect(() => {
-    checkStatus();
-    const iv = setInterval(checkStatus, 8000);
-    return () => clearInterval(iv);
+    setDiag({ checking: false, sandbox, checkApi, setupApi, docker, sandboxRunning, sandboxStatus });
   }, []);
 
-  useEffect(() => { if (setupRef.current) setupRef.current.scrollTop = setupRef.current.scrollHeight; }, [setupOutput]);
-  useEffect(() => { if (scanRef.current)  scanRef.current.scrollTop  = scanRef.current.scrollHeight;  }, [scanOutput]);
+  useEffect(() => {
+    runDiag();
+    const iv = setInterval(runDiag, 10000);
+    return () => clearInterval(iv);
+  }, [runDiag]);
 
-  const addSetup = (text, type = 'info') => setSetupOutput(o => [...o, { text, type, ts: new Date().toLocaleTimeString() }]);
-  const addScan  = (text, type = 'info') => setScanOutput(o  => [...o, { text, type, ts: new Date().toLocaleTimeString() }]);
-
-  // ── Run a setup step via setup-api.js (SSE stream) ──────
-  const runStep = async (stepId) => {
-    if (stepState[stepId] === 'running') return;
-    setActiveStep(stepId);
-    setStepState(s => ({ ...s, [stepId]: 'running' }));
-    setSetupOutput([]);
-
-    const stepLabel = STEPS.find(s => s.id === stepId)?.label;
-    addSetup(`▶ Running: ${stepLabel}`, 'head');
-    addSetup('', 'info');
-
-    // Map step → endpoint on the setup-api
-    const endpoint = {
-      node:      '/install-node',
-      docker:    '/install-docker',
-      apis:      '/start-apis',
-      autostart: '/install-service',
-    }[stepId];
-
+  // ── Run a setup-api step with SSE streaming ───────────────────────────────
+  const runSetupStep = async (endpoint, label) => {
+    if (fixRunning) return;
+    setFixRunning(endpoint);
+    setView('setup');
+    setSetupLines([]);
+    addSetup(`▶ ${label}`, 'head');
     try {
-      const res = await fetch(`${SETUP_API}${endpoint}`, {
-        method: 'POST',
-        signal: AbortSignal.timeout(180000), // 3 min
-      });
-
-      if (!res.ok && !res.body) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-
-      // Stream SSE output
-      const reader  = res.body.getReader();
-      const decoder = new TextDecoder();
-      let success = false;
-
+      const res = await fetch(`${SETUP_API}${endpoint}`, { method: 'POST', signal: AbortSignal.timeout(240000) });
+      if (!res.ok && !res.body) throw new Error(`HTTP ${res.status}`);
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
-        decoder.decode(value).split('\n').filter(l => l.startsWith('data: ')).forEach(l => {
+        dec.decode(value).split('\n').filter(l => l.startsWith('data: ')).forEach(l => {
           try {
             const d = JSON.parse(l.slice(6));
             if (d.type === 'line')    addSetup(d.text, d.level || 'out');
-            if (d.type === 'success') { success = true; addSetup(d.text || '✅ Done', 'ok'); }
+            if (d.type === 'success') addSetup(d.text || '✅ Done', 'ok');
             if (d.type === 'error')   addSetup(d.text || '❌ Failed', 'err');
           } catch {}
         });
       }
-
-      setStepState(s => ({ ...s, [stepId]: success ? 'done' : 'error' }));
-      if (stepId === 'apis') checkStatus(); // refresh after APIs start
-
+      addSetup('', 'info');
+      addSetup('✅ Complete — refreshing status...', 'ok');
+      await runDiag();
     } catch (e) {
-      // Setup API not running yet — show fallback install hint
       addSetup('', 'info');
-      addSetup('⚠  Setup service not found on port 7790', 'err');
-      addSetup('', 'info');
-      addSetup('Run this ONE time in your terminal to enable all buttons:', 'info');
-      addSetup('', 'info');
-      addSetup('  cd ~/hermes-cyber-suite && sudo bash install.sh', 'cmd');
-      addSetup('', 'info');
-      addSetup('After that, all 4 buttons work automatically.', 'ok');
-      setStepState(s => ({ ...s, [stepId]: 'error' }));
+      addSetup(`❌ Error: ${e.message}`, 'err');
+      if (!diag.setupApi) {
+        addSetup('', 'info');
+        addSetup('⚠  Setup API (port 7790) is not running.', 'warn');
+        addSetup('Fix: run this ONE time in your Kali terminal:', 'info');
+        addSetup('  sudo bash ~/hermes-cyber-suite/install.sh', 'cmd');
+        addSetup('After that, all buttons work automatically.', 'ok');
+      }
     }
-
-    setActiveStep(null);
+    setFixRunning(null);
   };
 
-  // ── Start Docker container (after APIs are running) ──────
+  // ── Start Docker container ────────────────────────────────────────────────
   const startContainer = async () => {
-    addSetup('▶ Starting Docker container...', 'head');
-    addSetup('[*] First run pulls Kali image — 2–3 min on slow internet', 'warn');
+    setView('setup');
+    addSetup('▶ Starting Docker sandbox container...', 'head');
+    addSetup('[*] First run pulls Kali image (2–3 min on slow internet)', 'warn');
     try {
       await fetch(`${SANDBOX_API}/start`, { method: 'POST', signal: AbortSignal.timeout(10000) });
       addSetup('[*] Start sent — waiting for container...', 'info');
@@ -155,10 +151,10 @@ export default function SandboxManager({ onClose }) {
         try {
           const r = await fetch(`${SANDBOX_API}/status`, { signal: AbortSignal.timeout(3000) });
           const s = await r.json();
-          setSandboxStatus(s);
           if (s.available) {
             clearInterval(poll);
             addSetup('✅ Container running — sandbox ready!', 'ok');
+            runDiag();
           } else if (attempts > 36) {
             clearInterval(poll);
             addSetup('[!] Timeout — try Stop then Start again', 'err');
@@ -168,14 +164,16 @@ export default function SandboxManager({ onClose }) {
         } catch {}
       }, 5000);
     } catch (e) {
-      addSetup('[!] Could not reach Sandbox API — run Step 3 first', 'err');
+      addSetup(`[!] Cannot reach Sandbox API: ${e.message}`, 'err');
+      addSetup('[!] Run Step: Start APIs first', 'warn');
     }
   };
 
-  // ── Run scan ─────────────────────────────────────────────
+  // ── Run scan ──────────────────────────────────────────────────────────────
   const runScan = async (cmd) => {
-    if (!isOnline || running || !cmd) return;
-    setRunning(true);
+    if (!diag.sandboxRunning || scanRunning || !cmd) return;
+    setScanRunning(true);
+    setView('scan');
     addScan(`$ ${cmd}`, 'cmd');
     addScan('Running in isolated container 🛡️', 'ok');
     try {
@@ -198,180 +196,364 @@ export default function SandboxManager({ onClose }) {
         });
       }
     } catch (e) { addScan(`[!] ${e.message}`, 'err'); }
-    setRunning(false);
+    setScanRunning(false);
   };
 
-  // ── Colours ──────────────────────────────────────────────
-  const lineColor = t => ({ head:CYAN, ok:GREEN, err:RED, warn:ORANGE, cmd:'#ffd740', dim:'#334455', out:'#c8d8e8', info:'#778899' }[t] || '#c8d8e8');
-  const statusColor = loading ? '#445566' : isOnline ? GREEN : isOffline ? RED : ORANGE;
-  const statusText  = loading ? 'CHECKING...' : isOnline ? 'RUNNING ✓' : isOffline ? 'NOT SET UP' : 'STOPPED';
+  // ── Derive smart diagnostics ──────────────────────────────────────────────
+  const problems = [];
+  const fixes    = [];
 
-  // Step button appearance
-  const stepBtn = (s) => {
-    const st = stepState[s.id];
-    const isRunningNow = activeStep === s.id;
-    const col = st === 'done' ? GREEN : st === 'error' ? RED : st === 'running' ? CYAN : s.color;
-    return {
-      icon: st === 'done' ? '✅' : st === 'error' ? '❌' : isRunningNow ? '⏳' : s.icon,
-      label: isRunningNow ? `Running ${s.label}...` : s.label,
-      col,
-      disabled: isRunningNow || activeStep !== null,
-    };
+  if (!diag.checking) {
+    if (!diag.sandbox) {
+      problems.push({ icon: '🔴', text: 'Sandbox API offline (port 7788)', severity: 'critical' });
+      fixes.push({ id: 'apis', label: '▶ Fix: Start APIs', desc: 'Starts Sandbox + Check APIs', endpoint: '/start-apis', color: GREEN });
+    }
+    if (!diag.checkApi) {
+      problems.push({ icon: '🟠', text: 'Check API offline (port 7789)', severity: 'warn' });
+      if (!fixes.find(f => f.id === 'apis'))
+        fixes.push({ id: 'apis', label: '▶ Fix: Start APIs', desc: 'Starts all API services', endpoint: '/start-apis', color: GREEN });
+    }
+    if (!diag.setupApi) {
+      problems.push({ icon: '🔴', text: 'Setup API offline (port 7790) — setup buttons unavailable', severity: 'critical' });
+    }
+    if (diag.sandbox && !diag.sandboxRunning) {
+      problems.push({ icon: '🟡', text: 'Docker container not running', severity: 'info' });
+    }
+    if (!diag.setupApi) {
+      fixes.push({
+        id: 'manual', label: '📋 Copy install command', desc: 'Run once in terminal to fix everything',
+        manual: 'sudo bash ~/hermes-cyber-suite/install.sh', color: ORANGE,
+      });
+    }
+  }
+
+  const allGood = !diag.checking && diag.sandbox && diag.checkApi && diag.setupApi;
+
+  // ── Status badge ─────────────────────────────────────────────────────────
+  const statusColor = diag.checking ? '#445566' : diag.sandboxRunning ? GREEN : problems.some(p=>p.severity==='critical') ? RED : ORANGE;
+  const statusText  = diag.checking ? 'CHECKING...' : diag.sandboxRunning ? 'RUNNING ✓' : problems.length ? 'ISSUES FOUND' : 'STOPPED';
+
+  const PortDot = ({ ok, label }) => (
+    <div style={{ display:'flex', alignItems:'center', gap:6, fontSize:10, color: ok===null?'#334455':ok?GREEN:RED }}>
+      <span style={{ width:7, height:7, borderRadius:'50%', background:ok===null?'#334455':ok?GREEN:RED, boxShadow:ok?`0 0 6px ${GREEN}`:'none', display:'inline-block' }} />
+      {label}
+    </div>
+  );
+
+  const FixBtn = ({ fix }) => {
+    const busy = fixRunning === fix.endpoint;
+    if (fix.manual) {
+      return (
+        <button onClick={() => { navigator.clipboard?.writeText(fix.manual).catch(()=>{}); }}
+          style={{ width:'100%', padding:'10px 14px', background:'#1a0a00', border:`1px solid ${fix.color}66`, color:fix.color, borderRadius:6, cursor:'pointer', fontSize:11, fontFamily:'monospace', textAlign:'left', marginBottom:6 }}>
+          <div style={{ fontWeight:700 }}>{fix.label}</div>
+          <div style={{ color:'#ffd740', fontSize:10, marginTop:3, wordBreak:'break-all' }}>{fix.manual}</div>
+          <div style={{ color:'#445566', fontSize:9, marginTop:2 }}>Click to copy → paste in terminal</div>
+        </button>
+      );
+    }
+    return (
+      <button onClick={() => !busy && runSetupStep(fix.endpoint, fix.label.replace('▶ Fix: ',''))}
+        disabled={!!fixRunning || !diag.setupApi}
+        style={{ width:'100%', padding:'10px 14px', background: busy?'#001a0a':'#040c14', border:`1px solid ${fix.color}${busy?'':66}`, color:busy?GREEN:diag.setupApi?fix.color:'#334455', borderRadius:6, cursor: fixRunning||!diag.setupApi?'not-allowed':'pointer', fontSize:11, fontFamily:'monospace', textAlign:'left', marginBottom:6, opacity: !diag.setupApi?0.5:1 }}>
+        <div style={{ fontWeight:700 }}>{busy ? '⏳ Running...' : fix.label}</div>
+        <div style={{ color:'#445566', fontSize:9, marginTop:2 }}>{fix.desc}</div>
+      </button>
+    );
   };
 
   return (
     <div style={{ position:'fixed', inset:0, background:'rgba(0,0,0,.93)', zIndex:2000, display:'flex', alignItems:'center', justifyContent:'center', padding:16 }}>
-      <div style={{ background:BG2, border:`2px solid ${isOffline?RED+'44':CYAN+'44'}`, borderRadius:12, width:'100%', maxWidth:980, maxHeight:'92vh', display:'flex', flexDirection:'column', overflow:'hidden' }}>
+      <div style={{ background:BG2, border:`2px solid ${statusColor}44`, borderRadius:12, width:'100%', maxWidth:1000, maxHeight:'93vh', display:'flex', flexDirection:'column', overflow:'hidden' }}>
 
         {/* ── Header ── */}
-        <div style={{ background:BG3, borderBottom:`1px solid ${BORDER}`, padding:'11px 20px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
+        <div style={{ background:BG3, borderBottom:`1px solid ${BORDER}`, padding:'10px 18px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
           <div>
-            <div style={{ fontSize:13, color:CYAN, fontWeight:700, letterSpacing:2 }}>🛡️ DOCKER SANDBOX — ISOLATED SCAN ENVIRONMENT</div>
+            <div style={{ fontSize:12, color:CYAN, fontWeight:700, letterSpacing:2 }}>🛡️ DOCKER SANDBOX — ISOLATED SCAN ENVIRONMENT</div>
             <div style={{ fontSize:9, color:'#334455', marginTop:1 }}>Tools run inside Docker — your host PC is never affected</div>
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
             <span style={{ display:'inline-block', width:7, height:7, borderRadius:'50%', background:statusColor, boxShadow:`0 0 8px ${statusColor}` }} />
             <span style={{ fontSize:10, color:statusColor, fontFamily:'monospace' }}>{statusText}</span>
-            <button onClick={checkStatus} style={{ background:'transparent', border:`1px solid ${BORDER}`, color:'#445566', padding:'3px 7px', borderRadius:3, cursor:'pointer', fontSize:10 }}>↻</button>
-            <button onClick={onClose}    style={{ background:'transparent', border:`1px solid ${BORDER}`, color:'#445566', padding:'4px 10px', borderRadius:4, cursor:'pointer', fontSize:12 }}>✕</button>
+            <button onClick={runDiag} title="Refresh" style={{ background:'transparent', border:`1px solid ${BORDER}`, color:'#445566', padding:'3px 7px', borderRadius:3, cursor:'pointer', fontSize:10 }}>↻</button>
+            <button onClick={onClose} style={{ background:'transparent', border:`1px solid ${BORDER}`, color:'#445566', padding:'4px 10px', borderRadius:4, cursor:'pointer', fontSize:12 }}>✕</button>
           </div>
         </div>
 
-        {/* ── Body: 3 columns ── */}
+        {/* ── Body ── */}
         <div style={{ display:'flex', flex:1, overflow:'hidden' }}>
 
-          {/* ── Col 1: Setup steps + scan controls ── */}
-          <div style={{ width:260, flexShrink:0, borderRight:`1px solid ${BORDER}`, padding:14, overflowY:'auto', display:'flex', flexDirection:'column', gap:10 }}>
+          {/* ── LEFT PANEL ── */}
+          <div style={{ width:270, flexShrink:0, borderRight:`1px solid ${BORDER}`, overflowY:'auto', display:'flex', flexDirection:'column' }}>
 
-            {/* SETUP STEPS */}
-            <div style={{ background:'#040c14', border:`1px solid ${CYAN}22`, borderRadius:8, padding:12 }}>
-              <div style={{ fontSize:9, color:CYAN+'66', letterSpacing:2, marginBottom:12 }}>SETUP — CLICK EACH BUTTON IN ORDER</div>
-
-              {STEPS.map(s => {
-                const b = stepBtn(s);
-                return (
-                  <button key={s.id} onClick={() => runStep(s.id)} disabled={b.disabled}
-                    style={{
-                      width:'100%', marginBottom:8, padding:'11px 14px',
-                      background: stepState[s.id]==='done' ? '#001a0a' : stepState[s.id]==='error' ? '#1a0005' : '#040810',
-                      border:`1px solid ${b.col}${stepState[s.id]==='idle'?'44':'88'}`,
-                      color: b.col, borderRadius:6,
-                      cursor: b.disabled ? 'not-allowed' : 'pointer',
-                      fontSize:12, fontFamily:'monospace', fontWeight:700,
-                      textAlign:'left', display:'flex', alignItems:'center', gap:10,
-                      opacity: b.disabled && activeStep !== s.id ? 0.6 : 1,
-                      transition:'all .2s',
-                    }}>
-                    <span style={{ fontSize:16 }}>{b.icon}</span>
-                    <span>{b.label}</span>
-                  </button>
-                );
-              })}
-
-              <div style={{ fontSize:9, color:'#2a3a4a', lineHeight:1.6, marginTop:4 }}>
-                Each button runs automatically — watch the terminal →
+            {/* PORT STATUS */}
+            <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
+              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:10 }}>API STATUS</div>
+              <div style={{ display:'flex', flexDirection:'column', gap:5 }}>
+                <PortDot ok={diag.checking?null:diag.sandbox}   label={`Sandbox API — ${BASE}:7788`} />
+                <PortDot ok={diag.checking?null:diag.checkApi}  label={`Check API — ${BASE}:7789`} />
+                <PortDot ok={diag.checking?null:diag.setupApi}  label={`Setup API — ${BASE}:7790`} />
               </div>
             </div>
 
-            {/* START CONTAINER (after setup done) */}
-            <div style={{ background:'#040810', border:`1px solid ${GREEN}33`, borderRadius:8, padding:12 }}>
+            {/* PROBLEMS + FIX BUTTONS */}
+            <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
+              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:10 }}>
+                {diag.checking ? 'CHECKING...' : problems.length ? `${problems.length} PROBLEM${problems.length>1?'S':''} FOUND` : '✅ ALL SYSTEMS OK'}
+              </div>
+
+              {/* Problem list */}
+              {problems.map((p,i) => (
+                <div key={i} style={{ display:'flex', gap:6, alignItems:'flex-start', marginBottom:5, fontSize:10, color: p.severity==='critical'?RED:p.severity==='warn'?ORANGE:'#778899', lineHeight:1.4 }}>
+                  <span style={{ flexShrink:0 }}>{p.icon}</span>
+                  <span>{p.text}</span>
+                </div>
+              ))}
+
+              {/* Fix buttons */}
+              {fixes.length > 0 && (
+                <div style={{ marginTop:10 }}>
+                  <div style={{ fontSize:9, color:CYAN, letterSpacing:2, marginBottom:8 }}>ONE-CLICK FIXES</div>
+                  {fixes.map(f => <FixBtn key={f.id} fix={f} />)}
+                </div>
+              )}
+
+              {allGood && (
+                <div style={{ color:GREEN, fontSize:11, textAlign:'center', padding:'8px 0' }}>
+                  All APIs online ✓
+                </div>
+              )}
+            </div>
+
+            {/* SETUP STEPS */}
+            <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
+              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:10 }}>FULL SETUP (CLICK IN ORDER)</div>
+              {[
+                { id:'node',    icon:'1️⃣', label:'Install Node.js',    endpoint:'/install-node',    color:CYAN   },
+                { id:'docker',  icon:'2️⃣', label:'Install Docker',      endpoint:'/install-docker',  color:CYAN   },
+                { id:'apis',    icon:'3️⃣', label:'Start APIs',          endpoint:'/start-apis',      color:GREEN  },
+                { id:'autostart',icon:'4️⃣',label:'Auto-start on Boot',  endpoint:'/install-service', color:ORANGE },
+              ].map(s => (
+                <button key={s.id}
+                  onClick={() => runSetupStep(s.endpoint, s.label)}
+                  disabled={!!fixRunning || !diag.setupApi}
+                  style={{
+                    width:'100%', marginBottom:6, padding:'9px 12px',
+                    background:'#040810', border:`1px solid ${diag.setupApi?s.color+'44':'#1a2840'}`,
+                    color: diag.setupApi ? s.color : '#2a3a4a', borderRadius:6,
+                    cursor: fixRunning||!diag.setupApi ? 'not-allowed':'pointer',
+                    fontSize:11, fontFamily:'monospace', fontWeight:700,
+                    textAlign:'left', display:'flex', alignItems:'center', gap:8,
+                    opacity: !diag.setupApi ? 0.4 : 1,
+                  }}>
+                  <span style={{ fontSize:14 }}>{fixRunning===s.endpoint ? '⏳' : s.icon}</span>
+                  <span>{fixRunning===s.endpoint ? `Running...` : s.label}</span>
+                </button>
+              ))}
+              {!diag.setupApi && (
+                <div style={{ fontSize:9, color:ORANGE, marginTop:4, lineHeight:1.5 }}>
+                  ⚠ Setup API offline — run install.sh first<br/>
+                  (see ONE-CLICK FIXES above)
+                </div>
+              )}
+            </div>
+
+            {/* SANDBOX CONTAINER */}
+            <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
               <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:8 }}>SANDBOX CONTAINER</div>
-              <button onClick={startContainer} disabled={isOnline || isOffline}
+              <button onClick={startContainer} disabled={diag.sandboxRunning || !diag.sandbox}
                 style={{
                   width:'100%', padding:'10px',
-                  background: isOnline ? '#001a0a' : isOffline ? '#0a0005' : `linear-gradient(135deg,#003310,#005522)`,
-                  border:`1px solid ${isOnline?GREEN+'44':isOffline?'#1a1020':GREEN}`,
-                  color: isOnline ? GREEN+'66' : isOffline ? '#334455' : GREEN,
-                  borderRadius:6, cursor:(isOnline||isOffline)?'not-allowed':'pointer',
+                  background: diag.sandboxRunning?'#001a0a':!diag.sandbox?'#0a0005':`linear-gradient(135deg,#003310,#005522)`,
+                  border:`1px solid ${diag.sandboxRunning?GREEN+'44':!diag.sandbox?'#1a1020':GREEN}`,
+                  color: diag.sandboxRunning?GREEN+'66':!diag.sandbox?'#334455':GREEN,
+                  borderRadius:6, cursor:(diag.sandboxRunning||!diag.sandbox)?'not-allowed':'pointer',
                   fontSize:12, fontFamily:'monospace', fontWeight:700,
                 }}>
-                {isOnline ? '✅ SANDBOX RUNNING' : isOffline ? '▶ START SANDBOX  (run setup first ↑)' : '▶ START SANDBOX'}
+                {diag.sandboxRunning ? '✅ SANDBOX RUNNING' : !diag.sandbox ? '⚠ Start APIs first' : '▶ START SANDBOX'}
               </button>
-              <button onClick={() => fetch(`${SANDBOX_API}/stop`,{method:'POST'}).then(checkStatus)}
-                disabled={isOffline}
-                style={{ width:'100%', marginTop:6, padding:'7px', background:'transparent', border:`1px solid #ff446633`, color:isOffline?'#2a1020':RED, borderRadius:5, cursor:isOffline?'not-allowed':'pointer', fontSize:10, fontFamily:'monospace' }}>
+              <button onClick={() => fetch(`${SANDBOX_API}/stop`,{method:'POST'}).then(runDiag)}
+                disabled={!diag.sandbox}
+                style={{ width:'100%', marginTop:5, padding:'7px', background:'transparent', border:`1px solid #ff446633`, color:!diag.sandbox?'#2a1020':RED, borderRadius:5, cursor:!diag.sandbox?'not-allowed':'pointer', fontSize:10, fontFamily:'monospace' }}>
                 ⏹ STOP SANDBOX
               </button>
             </div>
 
-            {/* Target */}
-            <div>
+            {/* SCAN TARGET */}
+            <div style={{ padding:'12px 14px' }}>
               <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:5 }}>SCAN TARGET</div>
               <input value={target} onChange={e=>setTarget(e.target.value)} placeholder="localhost / 192.168.1.1"
-                style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${BORDER}`, color:'#c8d8e8', padding:'6px 10px', borderRadius:4, fontSize:11, fontFamily:'monospace' }} />
+                style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${BORDER}`, color:'#c8d8e8', padding:'6px 10px', borderRadius:4, fontSize:11, fontFamily:'monospace', outline:'none' }} />
               <div style={{ fontSize:8, color:'#1a2a3a', marginTop:3 }}>⚠️ Only scan systems you own or have written permission to test</div>
+              <div style={{ marginTop:8 }}>
+                <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:5 }}>QUICK SCANS</div>
+                {QUICK_SCANS.map(s => (
+                  <button key={s.label} onClick={()=>runScan(s.cmd(target))} disabled={!diag.sandboxRunning||scanRunning}
+                    style={{ width:'100%', marginBottom:3, background:'#040810', border:`1px solid ${BORDER}`, color:diag.sandboxRunning?'#c8d8e8':'#2a3a4a', padding:'5px 10px', borderRadius:4, cursor:diag.sandboxRunning?'pointer':'not-allowed', fontSize:9, fontFamily:'monospace', textAlign:'left', display:'flex', justifyContent:'space-between' }}>
+                    <span>{s.label}</span><span style={{ fontSize:8, color:'#334455' }}>{s.tag}</span>
+                  </button>
+                ))}
+                <input value={customCmd} onChange={e=>setCustomCmd(e.target.value)} placeholder="custom command..."
+                  style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${BORDER}`, color:'#c8d8e8', padding:'5px 10px', borderRadius:4, fontSize:10, fontFamily:'monospace', marginTop:4, outline:'none' }}
+                  onKeyDown={e=>{if(e.key==='Enter'&&customCmd)runScan(customCmd);}} />
+              </div>
             </div>
+          </div>
 
-            {/* Quick scans */}
-            <div>
-              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:5 }}>QUICK SCANS</div>
-              {QUICK_SCANS.map(s => (
-                <button key={s.label} onClick={()=>runScan(s.cmd(target))} disabled={!isOnline||running}
-                  style={{ width:'100%', marginBottom:3, background:'#040810', border:`1px solid ${BORDER}`, color:isOnline?'#c8d8e8':'#2a3a4a', padding:'5px 10px', borderRadius:4, cursor:isOnline?'pointer':'not-allowed', fontSize:9, fontFamily:'monospace', textAlign:'left', display:'flex', justifyContent:'space-between' }}>
-                  <span>{s.label}</span><span style={{ fontSize:8, color:'#334455' }}>{s.tag}</span>
+          {/* ── RIGHT PANEL: tabbed terminal ── */}
+          <div style={{ flex:1, display:'flex', flexDirection:'column', overflow:'hidden' }}>
+
+            {/* Tab bar */}
+            <div style={{ background:BG3, borderBottom:`1px solid ${BORDER}`, display:'flex', alignItems:'center', gap:0 }}>
+              {[
+                { id:'diag',  label:'📊 Diagnostics' },
+                { id:'setup', label:'🔧 Setup Output' },
+                { id:'scan',  label:'🔍 Scan Output' },
+              ].map(t => (
+                <button key={t.id} onClick={() => setView(t.id)}
+                  style={{ padding:'8px 16px', background:'transparent', border:'none', borderBottom: view===t.id?`2px solid ${CYAN}`:'2px solid transparent', color:view===t.id?CYAN:'#334455', cursor:'pointer', fontSize:10, fontFamily:'monospace', letterSpacing:1 }}>
+                  {t.label}
                 </button>
               ))}
-              <input value={customCmd} onChange={e=>setCustomCmd(e.target.value)} placeholder="custom command..."
-                style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${BORDER}`, color:'#c8d8e8', padding:'5px 10px', borderRadius:4, fontSize:10, fontFamily:'monospace', marginTop:4 }}
-                onKeyDown={e=>{if(e.key==='Enter'&&customCmd)runScan(customCmd);}} />
+              <div style={{ flex:1 }} />
+              <button onClick={()=>{if(view==='scan')setScanLines([]);else setSetupLines([]);}}
+                style={{ background:'transparent', border:'none', color:'#334455', cursor:'pointer', fontSize:9, padding:'0 12px' }}>CLEAR</button>
             </div>
-          </div>
 
-          {/* ── Col 2: Setup terminal ── */}
-          <div style={{ width:340, borderRight:`1px solid ${BORDER}`, display:'flex', flexDirection:'column', overflow:'hidden' }}>
-            <div style={{ padding:'7px 12px', borderBottom:`1px solid ${BORDER}`, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-              <span style={{ fontSize:9, color: activeStep ? CYAN : '#334455', fontFamily:'monospace', letterSpacing:1 }}>
-                {activeStep ? `RUNNING STEP...` : 'SETUP OUTPUT'}
-              </span>
-              <button onClick={()=>setSetupOutput([])} style={{ background:'transparent', border:'none', color:'#334455', cursor:'pointer', fontSize:9 }}>CLEAR</button>
-            </div>
-            <div ref={setupRef} style={{ flex:1, overflowY:'auto', padding:12, fontFamily:'monospace', fontSize:10, lineHeight:1.8 }}>
-              {setupOutput.length === 0 && (
-                <div style={{ color:'#1a2a3a', paddingTop:30, textAlign:'center' }}>
-                  <div style={{ fontSize:28, marginBottom:10 }}>🔧</div>
-                  <div style={{ color:'#2a3a4a', fontSize:11 }}>Click a setup button</div>
-                  <div style={{ color:'#1a2a3a', fontSize:9, marginTop:4 }}>Output appears here automatically</div>
-                </div>
-              )}
-              {setupOutput.map((l,i) => (
-                <div key={i} style={{ color:lineColor(l.type), display:'flex', gap:8 }}>
-                  {l.type!=='dim' && <span style={{ color:'#1a2840', fontSize:8, flexShrink:0 }}>{l.ts}</span>}
-                  <span style={{ wordBreak:'break-all', paddingLeft:l.type==='cmd'?6:0, borderLeft:l.type==='cmd'?`2px solid ${ORANGE}`:'' }}>{l.text}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+            {/* DIAGNOSTICS TAB */}
+            {view === 'diag' && (
+              <div style={{ flex:1, overflowY:'auto', padding:20, fontFamily:'monospace' }}>
+                <div style={{ fontSize:11, color:CYAN, letterSpacing:2, marginBottom:16 }}>SYSTEM HEALTH REPORT</div>
 
-          {/* ── Col 3: Scan terminal ── */}
-          <div style={{ flex:1, display:'flex', flexDirection:'column', overflow:'hidden' }}>
-            <div style={{ padding:'7px 12px', borderBottom:`1px solid ${BORDER}`, display:'flex', alignItems:'center', justifyContent:'space-between' }}>
-              <div style={{ display:'flex', alignItems:'center', gap:6 }}>
-                {running && <span style={{ display:'inline-block', width:6, height:6, borderRadius:'50%', background:CYAN, boxShadow:`0 0 6px ${CYAN}` }} />}
-                <span style={{ fontSize:9, color:running?CYAN:'#334455', fontFamily:'monospace', letterSpacing:1 }}>{running?'SCAN RUNNING...':'SCAN OUTPUT'}</span>
+                {diag.checking ? (
+                  <div style={{ color:'#445566', fontSize:11 }}>⏳ Running diagnostics...</div>
+                ) : (
+                  <>
+                    {/* API health table */}
+                    <div style={{ background:BG3, border:`1px solid ${BORDER}`, borderRadius:8, marginBottom:16, overflow:'hidden' }}>
+                      <div style={{ padding:'8px 14px', borderBottom:`1px solid ${BORDER}`, fontSize:9, color:'#445566', letterSpacing:2 }}>API SERVICES</div>
+                      {[
+                        { label:'Sandbox API',  port:7788, ok:diag.sandbox,   desc:'Docker scan runner' },
+                        { label:'Check API',    port:7789, ok:diag.checkApi,  desc:'ASD E8 local checks' },
+                        { label:'Setup API',    port:7790, ok:diag.setupApi,  desc:'One-click installer' },
+                      ].map(row => (
+                        <div key={row.port} style={{ display:'flex', alignItems:'center', padding:'10px 14px', borderBottom:`1px solid ${BORDER}`, gap:12 }}>
+                          <span style={{ width:8, height:8, borderRadius:'50%', background:row.ok?GREEN:RED, boxShadow:row.ok?`0 0 6px ${GREEN}`:'none', display:'inline-block', flexShrink:0 }} />
+                          <span style={{ color:'#c8d8e8', fontSize:11, width:120 }}>{row.label}</span>
+                          <span style={{ color:'#445566', fontSize:10, width:60 }}>:{row.port}</span>
+                          <span style={{ color:'#334455', fontSize:10, flex:1 }}>{row.desc}</span>
+                          <span style={{ color:row.ok?GREEN:RED, fontSize:10, fontWeight:700 }}>{row.ok?'ONLINE':'OFFLINE'}</span>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Docker container status */}
+                    <div style={{ background:BG3, border:`1px solid ${BORDER}`, borderRadius:8, marginBottom:16, overflow:'hidden' }}>
+                      <div style={{ padding:'8px 14px', borderBottom:`1px solid ${BORDER}`, fontSize:9, color:'#445566', letterSpacing:2 }}>DOCKER SANDBOX</div>
+                      <div style={{ padding:'10px 14px', display:'flex', alignItems:'center', gap:12 }}>
+                        <span style={{ width:8, height:8, borderRadius:'50%', background:diag.sandboxRunning?GREEN:ORANGE, display:'inline-block' }} />
+                        <span style={{ color:'#c8d8e8', fontSize:11 }}>Container</span>
+                        <span style={{ color:diag.sandboxRunning?GREEN:ORANGE, fontSize:10, fontWeight:700 }}>
+                          {diag.sandboxRunning ? 'RUNNING ✓' : diag.sandbox ? 'STOPPED' : 'UNKNOWN (API offline)'}
+                        </span>
+                      </div>
+                      {diag.sandboxStatus?.tools && (
+                        <div style={{ padding:'0 14px 10px', fontSize:9, color:'#334455' }}>
+                          Tools: {diag.sandboxStatus.tools}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Problems + recommended actions */}
+                    {problems.length === 0 ? (
+                      <div style={{ background:'#001a0a', border:`1px solid ${GREEN}44`, borderRadius:8, padding:'16px 18px', textAlign:'center' }}>
+                        <div style={{ fontSize:20, marginBottom:8 }}>✅</div>
+                        <div style={{ color:GREEN, fontSize:12 }}>All systems operational</div>
+                        <div style={{ color:'#334455', fontSize:10, marginTop:4 }}>
+                          {diag.sandboxRunning ? 'Sandbox is running — go scan something!' : 'Click ▶ START SANDBOX to begin'}
+                        </div>
+                      </div>
+                    ) : (
+                      <div style={{ background:'#140005', border:`1px solid ${RED}44`, borderRadius:8, overflow:'hidden' }}>
+                        <div style={{ padding:'8px 14px', borderBottom:`1px solid ${RED}22`, fontSize:9, color:RED, letterSpacing:2 }}>ACTION REQUIRED</div>
+                        {problems.map((p,i) => (
+                          <div key={i} style={{ padding:'10px 14px', borderBottom:`1px solid #1a0010`, display:'flex', gap:10, alignItems:'flex-start' }}>
+                            <span style={{ fontSize:14, flexShrink:0 }}>{p.icon}</span>
+                            <div>
+                              <div style={{ color:p.severity==='critical'?RED:ORANGE, fontSize:11 }}>{p.text}</div>
+                              {p.severity==='critical' && !diag.setupApi && (
+                                <div style={{ color:'#445566', fontSize:10, marginTop:3 }}>
+                                  → Run <span style={{ color:'#ffd740' }}>sudo bash ~/hermes-cyber-suite/install.sh</span> in terminal once to fix
+                                </div>
+                              )}
+                              {p.severity==='critical' && diag.setupApi && (
+                                <div style={{ color:'#445566', fontSize:10, marginTop:3 }}>
+                                  → Click <span style={{ color:GREEN }}>▶ Fix: Start APIs</span> button on the left
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+
+                    {/* Connection info */}
+                    <div style={{ marginTop:16, background:BG3, border:`1px solid ${BORDER}`, borderRadius:8, padding:'10px 14px' }}>
+                      <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:6 }}>CONNECTION</div>
+                      <div style={{ fontSize:10, color:'#445566' }}>
+                        Host: <span style={{ color:'#c8d8e8' }}>{BASE}</span>
+                        {BASE === 'http://127.0.0.1' ? <span style={{ color:CYAN }}> (local)</span> : <span style={{ color:ORANGE }}> (remote)</span>}
+                      </div>
+                      <div style={{ fontSize:9, color:'#334455', marginTop:4 }}>Change in 🔌 Connection Settings button</div>
+                    </div>
+                  </>
+                )}
               </div>
-              <button onClick={()=>setScanOutput([])} style={{ background:'transparent', border:'none', color:'#334455', cursor:'pointer', fontSize:9 }}>CLEAR</button>
-            </div>
-            <div ref={scanRef} style={{ flex:1, overflowY:'auto', padding:12, fontFamily:'monospace', fontSize:10, lineHeight:1.8 }}>
-              {scanOutput.length === 0 && (
-                <div style={{ color:'#1a2a3a', paddingTop:30, textAlign:'center' }}>
-                  <div style={{ fontSize:28, marginBottom:10 }}>🐳</div>
-                  <div style={{ color:'#2a3a4a', fontSize:11 }}>
-                    {isOnline ? 'Choose a scan from the left ←' : 'Complete setup first, then start sandbox'}
+            )}
+
+            {/* SETUP OUTPUT TAB */}
+            {view === 'setup' && (
+              <div ref={setupRef} style={{ flex:1, overflowY:'auto', padding:14, fontFamily:'monospace', fontSize:10, lineHeight:1.8 }}>
+                {setupLines.length === 0 ? (
+                  <div style={{ color:'#1a2a3a', paddingTop:40, textAlign:'center' }}>
+                    <div style={{ fontSize:28, marginBottom:10 }}>🔧</div>
+                    <div style={{ color:'#2a3a4a', fontSize:11 }}>Click a Fix or Setup button on the left</div>
+                    <div style={{ color:'#1a2a3a', fontSize:9, marginTop:4 }}>Live output appears here</div>
                   </div>
-                </div>
-              )}
-              {scanOutput.map((l,i) => (
-                <div key={i} style={{ color:lineColor(l.type), display:'flex', gap:8 }}>
-                  <span style={{ color:'#1a2840', fontSize:8, flexShrink:0 }}>{l.ts}</span>
-                  <span style={{ wordBreak:'break-all' }}>{l.text}</span>
-                </div>
-              ))}
-            </div>
-            <div style={{ borderTop:`1px solid ${BORDER}`, padding:'4px 12px', background:BG3 }}>
+                ) : setupLines.map((l,i) => (
+                  <div key={i} style={{ color:lc(l.type), display:'flex', gap:8 }}>
+                    {l.type!=='dim' && <span style={{ color:'#1a2840', fontSize:8, flexShrink:0 }}>{l.ts}</span>}
+                    <span style={{ wordBreak:'break-all', paddingLeft:l.type==='cmd'?6:0, borderLeft:l.type==='cmd'?`2px solid ${ORANGE}`:'' }}>{l.text}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* SCAN OUTPUT TAB */}
+            {view === 'scan' && (
+              <div ref={scanRef} style={{ flex:1, overflowY:'auto', padding:14, fontFamily:'monospace', fontSize:10, lineHeight:1.8 }}>
+                {scanLines.length === 0 ? (
+                  <div style={{ color:'#1a2a3a', paddingTop:40, textAlign:'center' }}>
+                    <div style={{ fontSize:32, marginBottom:10 }}>🐳</div>
+                    <div style={{ color:'#2a3a4a', fontSize:11 }}>
+                      {diag.sandboxRunning ? 'Choose a scan from the left ←' : 'Start the sandbox first, then scan'}
+                    </div>
+                  </div>
+                ) : scanLines.map((l,i) => (
+                  <div key={i} style={{ color:lc(l.type), display:'flex', gap:8 }}>
+                    <span style={{ color:'#1a2840', fontSize:8, flexShrink:0 }}>{l.ts}</span>
+                    <span style={{ wordBreak:'break-all' }}>{l.text}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Footer */}
+            <div style={{ borderTop:`1px solid ${BORDER}`, padding:'4px 14px', background:BG3, display:'flex', justifyContent:'space-between', alignItems:'center' }}>
               <span style={{ fontSize:8, color:'#1a2840', fontFamily:'monospace' }}>Allowed tools: nmap · subfinder · whatweb · nikto · masscan · dnsrecon · amass · curl</span>
+              {scanRunning && <span style={{ fontSize:9, color:CYAN }}>⏳ Scan running...</span>}
             </div>
           </div>
-
         </div>
       </div>
     </div>
