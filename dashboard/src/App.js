@@ -182,6 +182,9 @@ export default function App() {
   const [toolOutput, setToolOutput] = useState({}); // { toolId: [lines] }
   const [toolCmdInput, setToolCmdInput] = useState('');
   const [toolRunning, setToolRunning] = useState({}); // { toolId: bool }
+  const [toolRunStart, setToolRunStart] = useState({}); // { toolId: timestamp }
+  const [toolRunElapsed, setToolRunElapsed] = useState({}); // { toolId: seconds }
+  const toolTimerRef = React.useRef({});
   const [scanResults, setScanResults] = useState([]); // saved scan result history
   const [selectedResult, setSelectedResult] = useState(null); // id of expanded result
   const [autoAI, setAutoAI] = useState(() => localStorage.getItem('hermes_autoai') !== 'false');
@@ -1354,6 +1357,14 @@ export default function App() {
             const runPreset = (cmdStr, cmdLabel) => {
               setToolOutput(o=>({...o,[t.id]:[`$ ${cmdStr}`,'']}));
               setToolRunning(r=>({...r,[t.id]:true}));
+              const startTs = Date.now();
+              setToolRunStart(s=>({...s,[t.id]:startTs}));
+              setToolRunElapsed(e=>({...e,[t.id]:0}));
+              // Clear any existing timer for this tool
+              if(toolTimerRef.current[t.id]) clearInterval(toolTimerRef.current[t.id]);
+              toolTimerRef.current[t.id] = setInterval(()=>{
+                setToolRunElapsed(e=>({...e,[t.id]:Math.floor((Date.now()-startTs)/1000)}));
+              },1000);
               const tmpl = TOOL_OUTPUT_TEMPLATES[t.id];
               const lines = tmpl ? tmpl(toolTarget, cmdStr) : [
                 `[*] Running: ${cmdStr}`,
@@ -1366,6 +1377,8 @@ export default function App() {
                   setToolOutput(o=>({...o,[t.id]:[...(o[t.id]||[]),line]}));
                   if(i===lines.length-1){
                     setToolRunning(r=>({...r,[t.id]:false}));
+                    if(toolTimerRef.current[t.id]){ clearInterval(toolTimerRef.current[t.id]); delete toolTimerRef.current[t.id]; }
+                    setToolRunElapsed(e=>({...e,[t.id]:Math.floor((Date.now()-startTs)/1000)}));
                     // Auto-save to scan results
                     const result = {
                       id: Date.now(),
@@ -1561,12 +1574,25 @@ export default function App() {
                         {toolRunning[t.id] ? (
                           <>
                             <span style={{display:'inline-block',width:7,height:7,borderRadius:'50%',background:'#00cfff',boxShadow:'0 0 6px #00cfff',animation:'pulse 1s infinite'}}/>
-                            <span style={{color:'#00cfff',letterSpacing:1}}>RUNNING…</span>
+                            <span style={{color:'#00cfff',letterSpacing:1}}>⏳ RUNNING…</span>
+                            <span style={{color:'#00cfff88',fontFamily:'monospace',fontSize:9,background:'#00cfff11',padding:'1px 7px',borderRadius:8,letterSpacing:1}}>
+                              {(()=>{const s=toolRunElapsed[t.id]||0;return s<60?`${s}s`:`${Math.floor(s/60)}m ${s%60}s`;})()}
+                            </span>
                           </>
                         ) : out.length>0 ? (
                           <>
                             <span style={{display:'inline-block',width:7,height:7,borderRadius:'50%',background:'#00ff88'}}/>
-                            <span style={{color:'#00ff8899',letterSpacing:1}}>DONE — {out.filter(l=>l&&l.startsWith('[+')).length} findings · {out.filter(l=>l&&l.startsWith('[!')).length} warnings</span>
+                            <span style={{color:'#00ff8899',letterSpacing:1}}>✅ DONE</span>
+                            {toolRunElapsed[t.id]>0 && (
+                              <span style={{color:'#00ff8866',fontFamily:'monospace',fontSize:9,background:'#00ff8811',padding:'1px 7px',borderRadius:8,letterSpacing:1}}>
+                                {(()=>{const s=toolRunElapsed[t.id];return s<60?`${s}s`:`${Math.floor(s/60)}m ${s%60}s`;})()}
+                              </span>
+                            )}
+                            <span style={{color:'#00ff8866',letterSpacing:1}}>·</span>
+                            <span style={{color:'#00ff88',fontSize:9,background:'#00ff8811',padding:'1px 7px',borderRadius:8}}>{out.filter(l=>l&&l.startsWith('[+')).length} findings</span>
+                            {out.filter(l=>l&&l.startsWith('[!')).length>0 && (
+                              <span style={{color:'#ff8800',fontSize:9,background:'#ff880011',padding:'1px 7px',borderRadius:8}}>{out.filter(l=>l&&l.startsWith('[!')).length} warnings</span>
+                            )}
                           </>
                         ) : (
                           <span style={{color:'#334455',letterSpacing:2}}>TERMINAL OUTPUT</span>
@@ -1578,7 +1604,11 @@ export default function App() {
                             <button onClick={()=>{
                               const result = scanResults.find(r=>r.target===toolTarget&&r.tool===t.name);
                               if(!result) return;
-                              const finding={id:Date.now(),title:`${t.name} — ${toolTarget}`,severity:out.some(l=>l&&(l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED')))?'CRITICAL':out.some(l=>l&&l.startsWith('[!]'))?'HIGH':'MEDIUM',description:`${t.name} scan on ${toolTarget}`,evidence:out.filter(l=>l&&(l.startsWith('[+')||l.startsWith('[!'))).join('\n'),recommendation:'Review and patch identified vulnerabilities.'};
+                              const _keyLine = out.find(l=>l&&(l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED')||l.startsWith('[!]'))) || out.find(l=>l&&l.startsWith('[+]')) || '';
+                              const _keySnip = _keyLine.replace(/^\[..\]\s*/,'').slice(0,50);
+                              const _findCount = out.filter(l=>l&&l.startsWith('[+')).length;
+                              const _autoTitle = `${t.name} #${_findCount}f — ${_keySnip||toolTarget}`.slice(0,80);
+                              const finding={id:Date.now(),title:_autoTitle,severity:out.some(l=>l&&(l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED')))?'CRITICAL':out.some(l=>l&&l.startsWith('[!]'))?'HIGH':'MEDIUM',description:`${t.name} scan on ${toolTarget}`,evidence:out.filter(l=>l&&(l.startsWith('[+')||l.startsWith('[!'))).join('\n'),recommendation:'Review and patch identified vulnerabilities.',tool:t.name,target:toolTarget};
                               setReportFindings(f=>[...f,finding]);
                               setShowReport(true);
                               showToast('📋 Added to report!','#b39ddb');
@@ -1930,7 +1960,15 @@ export default function App() {
                         <div style={{display:'flex',gap:6,padding:'8px 16px',borderTop:`1px solid ${BORDER}`,flexShrink:0}}>
                           <button onClick={()=>{const prompt=`I ran a ${r.tool} scan on "${r.target}" using: ${r.cmd}\n\nResults:\n${(r.lines||[]).filter(Boolean).join('\n')}\n\nAnalyse: 1) vulnerabilities found 2) severity/risk 3) recommended next steps 4) follow-up scans`;setAiPrompt(prompt);setWorkTab('ai');}} style={{flex:1,background:'#001a0a',border:'1px solid #00ff8855',color:'#00ff88',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace',fontWeight:700}}>🧠 AI ANALYSE</button>
                           <button onClick={()=>{const blob=new Blob([`HERMES CYBER SUITE — SCAN RESULT\n${'='.repeat(50)}\nTool: ${r.tool}\nTarget: ${r.target}\nCommand: ${r.cmd}\nTime: ${r.date} ${r.time}\n${'='.repeat(50)}\n\n${r.lines.join('\n')}`],{type:'text/plain'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${r.tool}_${r.target.replace(/[^a-z0-9]/gi,'_')}.txt`;a.click();}} style={{flex:1,background:'#0a0f1a',border:`1px solid ${BORDER}`,color:'#445566',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>⬇ SAVE .TXT</button>
-                          <button onClick={()=>{const finding={id:Date.now(),title:`${r.tool} — ${r.target}`,severity:r.lines.some(l=>l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED'))?'CRITICAL':r.lines.some(l=>l.startsWith('[!]'))?'HIGH':'MEDIUM',description:`${r.tool} scan on ${r.target} using: ${r.cmd}`,evidence:(r.lines||[]).filter(Boolean).filter(l=>l.startsWith('[+')||l.startsWith('[!')).join('\n'),recommendation:'Review findings and patch identified vulnerabilities.'};setReportFindings(f=>[...f,finding]);setShowReport(true);}} style={{flex:1,background:'#0a0518',border:'1px solid #7c4dff44',color:'#b39ddb',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>📋 ADD TO REPORT</button>
+                          <button onClick={()=>{
+                            const _rLines=(r.lines||[]).filter(Boolean);
+                            const _rKey=_rLines.find(l=>l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED')||l.startsWith('[!]'))||_rLines.find(l=>l.startsWith('[+]'))||'';
+                            const _rSnip=_rKey.replace(/^\[..\]\s*/,'').slice(0,50);
+                            const _rFc=_rLines.filter(l=>l.startsWith('[+')).length;
+                            const _rTitle=`${r.tool} #${_rFc}f — ${_rSnip||r.target}`.slice(0,80);
+                            const finding={id:Date.now(),title:_rTitle,severity:_rLines.some(l=>l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED'))?'CRITICAL':_rLines.some(l=>l.startsWith('[!]'))?'HIGH':'MEDIUM',description:`${r.tool} scan on ${r.target} using: ${r.cmd}`,evidence:_rLines.filter(l=>l.startsWith('[+')||l.startsWith('[!')).join('\n'),recommendation:'Review findings and patch identified vulnerabilities.',tool:r.tool,target:r.target};
+                            setReportFindings(f=>[...f,finding]);setShowReport(true);
+                          }} style={{flex:1,background:'#0a0518',border:'1px solid #7c4dff44',color:'#b39ddb',padding:'6px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>📋 ADD TO REPORT</button>
                         </div>
                       </div>
                     );
@@ -2080,6 +2118,54 @@ export default function App() {
                   <button onClick={()=>{setShowReport(false);setActiveTool(null);setSidebarOpen(false);}} style={{background:'#0a0e1a',border:'1px solid #1a2840',color:'#445566',padding:'5px 12px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>← Go to tools</button>
                 </div>
               </div>
+            )}
+
+            {/* ── FINDINGS LIST (shown first so user sees results immediately) ── */}
+            {reportFindings.length > 0 && (
+            <div style={{background:BG3,border:`1px solid #b39ddb44`,borderRadius:8,padding:16,marginBottom:16}}>
+              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
+                <div style={{fontSize:11,color:'#b39ddb',letterSpacing:2}}>📋 FINDINGS ({reportFindings.length})</div>
+                <div style={{display:'flex',gap:6,fontSize:9,fontFamily:'monospace'}}>
+                  {['Open','In Progress','Fixed','Accepted'].map(s=>{
+                    const count=reportFindings.filter(f=>f.status===s).length;
+                    const col={Open:'#ff5252','In Progress':'#ffd740',Fixed:'#00ff88',Accepted:'#445566'}[s];
+                    return <span key={s} style={{color:col,opacity:count?1:.3}}>{s}: {count}</span>;
+                  })}
+                </div>
+              </div>
+              {reportFindings.map((f,i)=>{
+                const portMatch = f.evidence ? Object.keys(FINDING_TIPS).find(p=>f.evidence.includes(`Port ${p}/tcp`)||f.evidence.includes(`port ${p}`)) : null;
+                const tip = portMatch ? FINDING_TIPS[portMatch] : null;
+                return (
+                  <div key={i} style={{background:'#0a0f1e',border:`1px solid ${BORDER}`,borderRadius:6,padding:'10px 12px',marginBottom:8}}>
+                    <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
+                      <span style={{fontSize:10,color:{CRITICAL:'#ff1744',HIGH:'#ff5252',MEDIUM:'#ffd740',LOW:'#69f0ae',INFO:'#4fc3f7'}[f.severity],background:'rgba(0,0,0,.3)',padding:'2px 8px',borderRadius:10,fontWeight:700,minWidth:70,textAlign:'center'}}>{f.severity}</span>
+                      <span style={{flex:1,fontSize:12,color:'#c8d8e8'}}>{f.title}</span>
+                      <span style={{fontSize:9,color:'#445566'}}>{f.tool}</span>
+                      <select value={f.status||'Open'} onChange={e=>setReportFindings(fs=>fs.map((x,j)=>j===i?{...x,status:e.target.value}:x))}
+                        style={{background:'#07090f',border:`1px solid ${{Open:'#ff5252','In Progress':'#ffd740',Fixed:'#00ff88',Accepted:'#445566'}[f.status||'Open']}44`,
+                          color:{Open:'#ff5252','In Progress':'#ffd740',Fixed:'#00ff88',Accepted:'#445566'}[f.status||'Open'],
+                          padding:'2px 6px',borderRadius:4,fontSize:10,fontFamily:'monospace',cursor:'pointer'}}>
+                        {['Open','In Progress','Fixed','Accepted'].map(s=><option key={s}>{s}</option>)}
+                      </select>
+                      <button onClick={()=>setReportFindings(fs=>fs.filter((_,j)=>j!==i))}
+                        style={{background:'transparent',border:'1px solid #ff4466',color:'#ff4466',padding:'2px 8px',borderRadius:4,cursor:'pointer',fontSize:10}}>✕</button>
+                    </div>
+                    {tip && (
+                      <div style={{marginTop:8,background:'#040810',border:'1px solid #00cfff22',borderRadius:4,padding:'8px 12px'}}>
+                        <div style={{fontSize:9,color:'#00cfff88',letterSpacing:2,marginBottom:4}}>💡 WHAT DOES THIS MEAN?</div>
+                        <div style={{display:'flex',gap:16,flexWrap:'wrap'}}>
+                          <div style={{flex:1,minWidth:120}}><span style={{fontSize:9,color:'#334455'}}>SERVICE: </span><span style={{fontSize:10,color:'#c8d8e8'}}>{tip.service}</span></div>
+                          <div style={{flex:2,minWidth:200}}><span style={{fontSize:9,color:'#334455'}}>RISK: </span><span style={{fontSize:10,color:'#ffd740'}}>{tip.risk}</span></div>
+                          <div style={{flex:2,minWidth:200}}><span style={{fontSize:9,color:'#334455'}}>FIX: </span><span style={{fontSize:10,color:'#00ff88'}}>{tip.fix}</span></div>
+                          <div style={{flex:2,minWidth:200}}><span style={{fontSize:9,color:'#334455'}}>ASD: </span><span style={{fontSize:10,color:'#ffaa00'}}>{tip.asd}</span></div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
             )}
 
             {/* ASD Essential Eight panel */}
