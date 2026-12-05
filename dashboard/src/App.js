@@ -213,6 +213,10 @@ export default function App() {
   const [showInstall, setShowInstall] = useState(false);
   const [showThreatFeed, setShowThreatFeed] = useState(false);
   const [showSandbox, setShowSandbox] = useState(false);
+  const [showConnection, setShowConnection] = useState(false);
+  const [apiHost, setApiHost] = useState(() => localStorage.getItem('hermes_api_host') || 'http://127.0.0.1');
+  const [apiHostInput, setApiHostInput] = useState(() => localStorage.getItem('hermes_api_host') || 'http://127.0.0.1');
+  const [apiTestResult, setApiTestResult] = useState(null); // null | 'testing' | 'ok' | 'fail'
   const [aiPrompt, setAiPrompt] = useState(null);
   const [workTab, setWorkTab] = useState('jobs'); // 'jobs' | 'launcher' | 'ai'
   const [sidebarOpen, setSidebarOpen] = useState(false); // slide-out tool panel
@@ -515,11 +519,17 @@ export default function App() {
     backup_systemd_timer:'Backup systemd timers',
   };
 
+  const getCheckApiBase = () => {
+    try { const h = localStorage.getItem('hermes_api_host'); if(h) return h.replace(/\/$/,''); } catch(e) {}
+    return 'http://127.0.0.1';
+  };
+
   const runLocalCheck = (checkId) => {
     setE8RunOutput(o => ({ ...o, [checkId]: { lines: ['[*] Connecting to local check API...'], running: true } }));
-    const es = new EventSource(`http://127.0.0.1:7789/run`);
+    const checkBase = getCheckApiBase();
+    const es = new EventSource(`${checkBase}:7789/run`);
     // EventSource is GET-only — use fetch + SSE via ReadableStream
-    fetch('http://127.0.0.1:7789/run', {
+    fetch(`${checkBase}:7789/run`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ check: checkId }),
@@ -549,7 +559,7 @@ export default function App() {
       });
       pump();
     }).catch(err => {
-      setE8RunOutput(o => ({ ...o, [checkId]: { lines: ['[!] Cannot reach local-check-api on port 7789', '[!] Start it with: node sandbox/local-check-api.js', `[!] Error: ${err.message}`], running: false } }));
+      setE8RunOutput(o => ({ ...o, [checkId]: { lines: [`[!] Cannot reach local-check-api on ${getCheckApiBase()}:7789`, '[!] Start it with: ./start-apis.sh', `[!] Error: ${err.message}`], running: false } }));
     });
   };
 
@@ -921,6 +931,7 @@ export default function App() {
             {label:'AI Assistant', icon:'🧠', active:workTab==='ai', color:'#00ff88', onClick:()=>setWorkTab('ai')},
             {label:'AI Settings', icon:'⚙', active:false, color:'#445566', onClick:()=>setShowAISettings(true)},
             {label:tgCfg?.enabled?'Telegram ●':'Telegram', icon:'✈️', active:tgCfg?.enabled, color:'#2aabee', onClick:()=>setShowTelegram(true)},
+            {label: apiHost==='http://127.0.0.1' ? 'Local' : '🌐 Remote', icon:'🔌', active:showConnection, color: apiHost==='http://127.0.0.1' ? '#445566' : '#ffaa00', onClick:()=>setShowConnection(c=>!c), showLabel:true},
             {label:'Sandbox', icon:'🐳', active:showSandbox, color:'#00cfff', onClick:()=>setShowSandbox(true), showLabel:true},
             {label:'Help', icon:'❓', active:showHelp, color:'#00ff88', onClick:()=>setShowHelp(true), showLabel:true},
             {label:'Install Guide', icon:'🚀', active:false, color:'#00cfff', onClick:()=>setShowInstall(true)},
@@ -2463,6 +2474,75 @@ export default function App() {
 
       {/* ── TELEGRAM CONNECT MODAL ───────────────────────── */}
       {showTelegram && <TelegramConnect onClose={()=>setShowTelegram(false)} />}
+
+      {/* ── CONNECTION SETTINGS PANEL ────────────────────── */}
+      {showConnection && (
+        <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.7)',zIndex:900,display:'flex',alignItems:'center',justifyContent:'center'}} onClick={()=>setShowConnection(false)}>
+          <div style={{background:'#090d18',border:'1px solid #1a2840',borderRadius:10,padding:28,width:420,maxWidth:'95vw',fontFamily:'monospace'}} onClick={e=>e.stopPropagation()}>
+            <div style={{color:'#00cfff',fontSize:13,letterSpacing:2,marginBottom:16}}>🔌 CONNECTION SETTINGS</div>
+            <div style={{color:'#778899',fontSize:11,marginBottom:16,lineHeight:1.6}}>
+              Running Hermes on <strong style={{color:'#c8d8e8'}}>Windows or Mac</strong>?<br/>
+              Enter your Kali VPS IP or hostname so the dashboard connects to your remote sandbox.
+            </div>
+            <div style={{marginBottom:12}}>
+              <div style={{color:'#445566',fontSize:10,letterSpacing:1,marginBottom:4}}>API HOST (Kali IP or hostname)</div>
+              <input
+                value={apiHostInput}
+                onChange={e=>setApiHostInput(e.target.value)}
+                placeholder="http://127.0.0.1  or  http://192.168.1.50  or  http://your-kali.example.com"
+                style={{width:'100%',boxSizing:'border-box',background:'#0d1525',border:'1px solid #1a2840',color:'#c8d8e8',padding:'8px 10px',borderRadius:4,fontSize:11,fontFamily:'monospace',outline:'none'}}
+              />
+              <div style={{color:'#445566',fontSize:9,marginTop:4}}>No port needed — ports 7788, 7789, 7790 are added automatically</div>
+            </div>
+            {apiTestResult && (
+              <div style={{marginBottom:12,padding:'6px 10px',borderRadius:4,background: apiTestResult==='ok'?'#00ff8818':apiTestResult==='fail'?'#ff446618':'#00cfff18',border:`1px solid ${apiTestResult==='ok'?'#00ff88':apiTestResult==='fail'?'#ff4466':'#00cfff'}`,color:apiTestResult==='ok'?'#00ff88':apiTestResult==='fail'?'#ff4466':'#00cfff',fontSize:11}}>
+                {apiTestResult==='testing' && '⏳ Testing connection...'}
+                {apiTestResult==='ok' && '✅ Connected! All APIs reachable.'}
+                {apiTestResult==='fail' && '❌ Cannot reach APIs. Check the host and that ./start-apis.sh is running on your Kali.'}
+              </div>
+            )}
+            <div style={{display:'flex',gap:8,marginTop:4}}>
+              <button onClick={async()=>{
+                setApiTestResult('testing');
+                const h = apiHostInput.replace(/\/$/,'');
+                try {
+                  const r = await fetch(`${h}:7788/health`,{signal:AbortSignal.timeout(4000)});
+                  setApiTestResult(r.ok ? 'ok' : 'fail');
+                } catch(e){ setApiTestResult('fail'); }
+              }} style={{flex:1,background:'#0d1525',border:'1px solid #1a2840',color:'#00cfff',padding:'7px 0',borderRadius:4,cursor:'pointer',fontSize:11,fontFamily:'monospace'}}>
+                🔍 Test Connection
+              </button>
+              <button onClick={()=>{
+                const h = apiHostInput.replace(/\/$/,'');
+                localStorage.setItem('hermes_api_host', h);
+                setApiHost(h);
+                setShowConnection(false);
+                window.location.reload();
+              }} style={{flex:1,background:'#00cfff18',border:'1px solid #00cfff',color:'#00cfff',padding:'7px 0',borderRadius:4,cursor:'pointer',fontSize:11,fontFamily:'monospace',fontWeight:'bold'}}>
+                💾 Save & Reload
+              </button>
+            </div>
+            <div style={{marginTop:16,borderTop:'1px solid #1a2840',paddingTop:12}}>
+              <div style={{color:'#445566',fontSize:10,letterSpacing:1,marginBottom:8}}>QUICK SELECT</div>
+              <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
+                {[
+                  {label:'🖥 Local (Kali running here)', val:'http://127.0.0.1'},
+                  {label:'🌐 Custom VPS / Remote Kali', val:''},
+                ].map(opt=>(
+                  <button key={opt.val} onClick={()=>{ if(opt.val) setApiHostInput(opt.val); }} style={{background:apiHostInput===opt.val?'#00cfff18':'transparent',border:`1px solid ${apiHostInput===opt.val?'#00cfff':'#1a2840'}`,color:apiHostInput===opt.val?'#00cfff':'#445566',padding:'4px 8px',borderRadius:4,cursor:'pointer',fontSize:10,fontFamily:'monospace'}}>
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+              <div style={{color:'#445566',fontSize:10,marginTop:12,lineHeight:1.6}}>
+                <strong style={{color:'#778899'}}>On your Kali VPS, also run:</strong><br/>
+                <code style={{color:'#00cfff'}}>./start-apis.sh</code> — starts all APIs<br/>
+                <code style={{color:'#00cfff'}}>cd dashboard && npm start</code> — open dashboard locally only
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── HELP & FEEDBACK MODAL ────────────────────────── */}
       {showSandbox && <SandboxManager onClose={()=>setShowSandbox(false)} />}

@@ -6,8 +6,17 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 
-const SANDBOX_API  = 'http://127.0.0.1:7788';
-const SETUP_API    = 'http://127.0.0.1:7790';   // setup helper (see setup-api.js)
+// ── API base URLs — read from localStorage so Windows/Mac users
+//    can point to their remote Kali VPS instead of 127.0.0.1
+function getApiBase() {
+  try {
+    const saved = localStorage.getItem('hermes_api_host');
+    if (saved) return saved.replace(/\/$/, '');
+  } catch(e) {}
+  return 'http://127.0.0.1';
+}
+const SANDBOX_API  = `${getApiBase()}:7788`;
+const SETUP_API    = `${getApiBase()}:7790`;
 const BG = '#080b14', BG2 = '#090d18', BG3 = '#0d1525', BORDER = '#1a2840';
 const GREEN = '#00ff88', CYAN = '#00cfff', ORANGE = '#ffaa00', RED = '#ff4466';
 

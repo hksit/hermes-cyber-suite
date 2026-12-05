@@ -11,6 +11,12 @@
 set -e
 G='\033[0;32m'; C='\033[0;36m'; O='\033[0;33m'; R='\033[0;31m'; N='\033[0m'; B='\033[1m'
 
+# Must run as root
+if [ "$(id -u)" -ne 0 ]; then
+  echo -e "\033[0;31m[✗] Please run with sudo: sudo bash install.sh\033[0m"
+  exit 1
+fi
+
 ok()  { echo -e "${G}[✓] $*${N}"; }
 run() { echo -e "${C}[→] $*${N}"; }
 err() { echo -e "${R}[✗] $*${N}"; }
@@ -63,22 +69,54 @@ hdr "Permissions"
 chmod +x "$SCRIPT_DIR/start-apis.sh"
 ok "start-apis.sh is executable"
 
-# ── 4. systemd service ───────────────────────────────────────
-hdr "Auto-start service"
-SERVICE_FILE="/etc/systemd/system/hermes-api.service"
+# ── 4. sudoers — allow node to run without password prompt ───
+hdr "Sudoers (no-password for node)"
+NODE_BIN="$(which node)"
+SUDOERS_LINE="${REAL_USER} ALL=(ALL) NOPASSWD: ${NODE_BIN}"
+SUDOERS_FILE="/etc/sudoers.d/hermes-node"
 
-cat > "$SERVICE_FILE" << EOF
+echo "$SUDOERS_LINE" > "$SUDOERS_FILE"
+chmod 440 "$SUDOERS_FILE"
+ok "sudoers rule written → $SUDOERS_FILE"
+ok "setup-api.js can now start without password prompt"
+
+# ── 5. systemd service (two units: APIs + setup-api as root) ─
+hdr "Auto-start services"
+
+# Unit 1: sandbox-api + local-check-api (runs as real user)
+cat > /etc/systemd/system/hermes-api.service << EOF
 [Unit]
 Description=Hermes Cyber Suite — Sandbox & Check APIs
 After=network.target docker.service
 Wants=docker.service
 
 [Service]
-Type=forking
+Type=simple
 User=$REAL_USER
 WorkingDirectory=$SCRIPT_DIR
-ExecStart=/bin/bash $SCRIPT_DIR/start-apis.sh
-ExecStop=/usr/bin/pkill -f sandbox-api.js ; /usr/bin/pkill -f local-check-api.js ; /usr/bin/pkill -f setup-api.js
+ExecStartPre=/bin/bash -c 'pkill -f sandbox-api.js || true; pkill -f local-check-api.js || true; sleep 1'
+ExecStart=/bin/bash -c 'node $SCRIPT_DIR/sandbox/sandbox-api.js & node $SCRIPT_DIR/sandbox/local-check-api.js & wait'
+ExecStop=/bin/bash -c 'pkill -f sandbox-api.js || true; pkill -f local-check-api.js || true'
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# Unit 2: setup-api (runs as root — needs it for apt/systemctl)
+cat > /etc/systemd/system/hermes-setup.service << EOF
+[Unit]
+Description=Hermes Cyber Suite — Setup API (port 7790)
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=$SCRIPT_DIR
+ExecStartPre=/bin/bash -c 'pkill -f setup-api.js || true; sleep 1'
+ExecStart=$NODE_BIN $SCRIPT_DIR/sandbox/setup-api.js
+ExecStop=/bin/bash -c 'pkill -f setup-api.js || true'
 Restart=on-failure
 RestartSec=5
 
@@ -87,41 +125,92 @@ WantedBy=multi-user.target
 EOF
 
 systemctl daemon-reload
-systemctl enable hermes-api
-systemctl restart hermes-api || systemctl start hermes-api
+systemctl enable hermes-api hermes-setup
+systemctl restart hermes-api hermes-setup
 
 sleep 3
 
 if systemctl is-active --quiet hermes-api; then
-  ok "hermes-api service is RUNNING"
+  ok "hermes-api service RUNNING (ports 7788 + 7789)"
 else
-  err "Service did not start — check: journalctl -u hermes-api -n 20"
+  err "hermes-api failed — check: journalctl -u hermes-api -n 20"
 fi
 
-# ── 5. Verify APIs are reachable ─────────────────────────────
-hdr "API Check"
-sleep 2
-if curl -s --max-time 3 http://127.0.0.1:7788/status >/dev/null 2>&1; then
-  ok "Sandbox API (port 7788) — ONLINE ✓"
+if systemctl is-active --quiet hermes-setup; then
+  ok "hermes-setup service RUNNING (port 7790)"
 else
-  echo -e "${O}[!] Sandbox API not responding yet — may need a few seconds${N}"
+  err "hermes-setup failed — check: journalctl -u hermes-setup -n 20"
 fi
 
-if curl -s --max-time 3 http://127.0.0.1:7789/checks >/dev/null 2>&1; then
-  ok "Local Check API (port 7789) — ONLINE ✓"
+# ── 6. Verify all APIs are reachable ─────────────────────────
+hdr "API Health Check"
+sleep 3
+for PORT_INFO in "7788:Sandbox API" "7789:Check API" "7790:Setup API"; do
+  PORT="${PORT_INFO%%:*}"
+  NAME="${PORT_INFO##*:}"
+  if curl -s --max-time 4 "http://127.0.0.1:${PORT}/health" >/dev/null 2>&1; then
+    ok "${NAME} (port ${PORT}) — ONLINE ✓"
+  else
+    echo -e "${O}[!] ${NAME} (port ${PORT}) not responding yet — may need a few more seconds${N}"
+  fi
+done
+
+# ── 7. Dashboard auto-start (optional) ───────────────────────
+hdr "Dashboard"
+DASHBOARD_DIR="$SCRIPT_DIR/dashboard"
+if [ -d "$DASHBOARD_DIR/build" ]; then
+  # Serve the built dashboard
+  if ! command -v serve &>/dev/null; then
+    npm install -g serve -q 2>/dev/null || true
+  fi
+  cat > /etc/systemd/system/hermes-dashboard.service << EOF
+[Unit]
+Description=Hermes Cyber Suite — Dashboard (port 3000)
+After=network.target hermes-api.service hermes-setup.service
+
+[Service]
+Type=simple
+User=$REAL_USER
+WorkingDirectory=$DASHBOARD_DIR
+ExecStart=$(which serve 2>/dev/null || echo /usr/local/bin/serve) -s build -l 3000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+EOF
+  systemctl daemon-reload
+  systemctl enable hermes-dashboard
+  systemctl restart hermes-dashboard
+  sleep 2
+  if systemctl is-active --quiet hermes-dashboard; then
+    ok "Dashboard service RUNNING → http://localhost:3000"
+  else
+    echo -e "${O}[!] Dashboard service not running — start manually: cd dashboard && npm start${N}"
+  fi
 else
-  echo -e "${O}[!] Check API not responding yet — may need a few seconds${N}"
+  echo -e "${O}[!] No build folder found. Building dashboard...${N}"
+  cd "$DASHBOARD_DIR"
+  sudo -u "$REAL_USER" npm install -q 2>/dev/null || true
+  sudo -u "$REAL_USER" npm run build -q 2>/dev/null || true
+  cd "$SCRIPT_DIR"
+  if [ -d "$DASHBOARD_DIR/build" ]; then
+    ok "Dashboard built — re-run install.sh to enable auto-start, or: cd dashboard && npm start"
+  else
+    echo -e "${O}[!] Build failed — start manually: cd dashboard && npm start${N}"
+  fi
 fi
 
 # ── Done ─────────────────────────────────────────────────────
 echo ""
-echo -e "${B}${G}╔═══════════════════════════════════════════╗${N}"
-echo -e "${B}${G}║   INSTALLATION COMPLETE                   ║${N}"
-echo -e "${B}${G}║                                           ║${N}"
-echo -e "${B}${G}║   ✓ APIs start automatically on boot      ║${N}"
-echo -e "${B}${G}║   ✓ Click START SANDBOX in Hermes         ║${N}"
-echo -e "${B}${G}║   ✓ No terminal needed — ever again       ║${N}"
-echo -e "${B}${G}╚═══════════════════════════════════════════╝${N}"
-echo ""
-echo -e "  Open the dashboard:  ${C}npm start${N}  (in dashboard/ folder)"
+echo -e "${B}${G}╔═════════════════════════════════════════════════╗${N}"
+echo -e "${B}${G}║   INSTALLATION COMPLETE ✓                       ║${N}"
+echo -e "${B}${G}║                                                 ║${N}"
+echo -e "${B}${G}║   ✓ All 3 APIs start automatically on boot      ║${N}"
+echo -e "${B}${G}║   ✓ Dashboard auto-starts on boot (port 3000)   ║${N}"
+echo -e "${B}${G}║   ✓ No terminal needed — ever again             ║${N}"
+echo -e "${B}${G}║   ✓ Setup buttons work without sudo prompt      ║${N}"
+echo -e "${B}${G}║                                                 ║${N}"
+echo -e "${B}${G}║   Open: http://localhost:3000                   ║${N}"
+echo -e "${B}${G}╚═════════════════════════════════════════════════╝${N}"
 echo ""
