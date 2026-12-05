@@ -98,10 +98,18 @@ function startSandbox(cb) {
         );
       };
       if (!imgErr) { run(); return; }
-      // Need to build — this is the first time
-      exec(`${d} build -t ${IMAGE} "${sandboxDir}" 2>&1`, { timeout: 600000 }, (buildErr, buildOut) => {
-        if (buildErr) { cb(`Build failed: ${buildOut}`); return; }
-        run();
+      // Try pulling pre-built image from Docker Hub first (fast)
+      const HUB_IMAGE = 'hksitinfrastructure/hermes-sandbox:latest';
+      exec(`${d} pull ${HUB_IMAGE} 2>&1`, { timeout: 300000 }, (pullErr) => {
+        if (!pullErr) {
+          exec(`${d} tag ${HUB_IMAGE} ${IMAGE} 2>/dev/null`, () => run());
+          return;
+        }
+        // Fallback: build locally
+        exec(`${d} build -t ${IMAGE} "${sandboxDir}" 2>&1`, { timeout: 600000 }, (buildErr, buildOut) => {
+          if (buildErr) { cb(`Build failed: ${buildOut}`); return; }
+          run();
+        });
       });
     });
   });

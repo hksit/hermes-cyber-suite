@@ -137,16 +137,24 @@ else
   warn "Docker group not active until re-login — using 'sudo docker' as fallback (automatic)"
 fi
 
-# Pre-build the Alpine sandbox image now so first scan is instant
-if [ -f "$SCRIPT_DIR/sandbox/Dockerfile" ] && docker info &>/dev/null 2>&1; then
+# Pull pre-built sandbox image from Docker Hub (fastest — no build needed)
+DOCKER_IMAGE="hksitinfrastructure/hermes-sandbox:latest"
+if docker info &>/dev/null 2>&1; then
   if docker image inspect hermes-sandbox:latest &>/dev/null 2>&1; then
-    ok "Sandbox Docker image already built (hermes-sandbox:latest)"
+    ok "Sandbox Docker image already present (hermes-sandbox:latest)"
   else
-    run "Pre-building Alpine sandbox image (~120MB, one time only)..."
-    if docker build -t hermes-sandbox:latest "$SCRIPT_DIR/sandbox/" 2>&1 | tail -3; then
-      ok "Sandbox image built — first scan will be instant"
+    run "Pulling sandbox image from Docker Hub (~150MB, one time only)..."
+    if docker pull "$DOCKER_IMAGE" 2>&1 | tail -3; then
+      # Tag it as hermes-sandbox:latest so the app finds it
+      docker tag "$DOCKER_IMAGE" hermes-sandbox:latest 2>/dev/null
+      ok "Sandbox image ready — first scan will be instant"
     else
-      warn "Image build failed — will retry when sandbox starts"
+      warn "Docker Hub pull failed — trying local build as fallback..."
+      if [ -f "$SCRIPT_DIR/sandbox/Dockerfile" ]; then
+        docker build -t hermes-sandbox:latest "$SCRIPT_DIR/sandbox/" 2>&1 | tail -3 \
+          && ok "Sandbox image built locally" \
+          || warn "Image build failed — sandbox scans will start slower"
+      fi
     fi
   fi
 fi
