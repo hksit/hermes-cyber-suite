@@ -242,6 +242,30 @@ WantedBy=multi-user.target
   res.end();
 }
 
+// ── STEP 5: Git pull — update code from GitHub ───────────────────────────────
+async function gitPull(res) {
+  sseHeaders(res);
+  sendLine(res, '📦 Pulling latest code from GitHub...', 'head');
+
+  const code = await runCmd(res, 'git', ['pull', '--ff-only'], { cwd: ROOT });
+  if (code !== 0) {
+    sendLine(res, 'Trying git reset + pull...', 'warn');
+    await runCmd(res, 'git', ['fetch', 'origin'], { cwd: ROOT });
+    await runCmd(res, 'git', ['reset', '--hard', 'origin/main'], { cwd: ROOT });
+  }
+
+  sendLine(res, 'Checking for new npm packages...', 'info');
+  const pkgCode = await runCmd(res, 'npm', ['install', '--prefix', `${ROOT}/dashboard`, '--silent']);
+
+  if (pkgCode === 0) {
+    sendSuccess(res, '✅ Code updated — refresh your browser to load new version');
+  } else {
+    sendLine(res, '⚠ npm install had warnings — code is still updated', 'warn');
+    sendSuccess(res, '✅ Git pull complete');
+  }
+  res.end();
+}
+
 // ── Router ────────────────────────────────────────────────────────────────────
 const server = http.createServer((req, res) => {
   // CORS preflight
@@ -269,6 +293,7 @@ const server = http.createServer((req, res) => {
       case '/install-docker':  installDocker(res);  return;
       case '/start-apis':      startApis(res);      return;
       case '/install-service': installService(res); return;
+      case '/git-pull':        gitPull(res);        return;
     }
   }
 

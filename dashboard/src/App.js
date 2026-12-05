@@ -746,25 +746,41 @@ export default function App() {
     }
     await delay(300);
 
-    // Step 5 — Dashboard self-update (repo check)
-    ulog('📦 [5/5] Checking Hermes dashboard for updates...', '#ffd740');
+    // Step 5 — Real git pull via setup-api
+    ulog('📦 [5/5] Pulling latest Hermes code from GitHub...', '#ffd740');
+    const setupBase = (() => { try { const h = localStorage.getItem('hermes_api_host'); if(h) return h.replace(/\/$/,''); } catch(e){} return 'http://127.0.0.1'; })();
+    let gitPulled = false;
     try {
-      const r = await fetch('https://api.github.com/repos/hksit/hermes-cyber-suite/commits/main');
-      if(r.ok){
-        const d = await r.json();
-        const sha   = d.sha?.slice(0,7);
-        const msg   = d.commit?.message?.split('\n')[0];
-        const when  = new Date(d.commit?.author?.date).toLocaleDateString();
-        ulog(`  ✓ Latest commit: ${sha} — ${when}`, '#00ff88');
-        ulog(`  ↳ "${msg}"`, '#445566');
+      const r = await fetch(`${setupBase}:7790/git-pull`, { method:'POST', signal: AbortSignal.timeout(60000) });
+      if (r.ok && r.body) {
+        const reader = r.body.getReader();
+        const dec = new TextDecoder();
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          dec.decode(value).split('\n').filter(l=>l.startsWith('data: ')).forEach(l => {
+            try {
+              const d = JSON.parse(l.slice(6));
+              if (d.type === 'line')    ulog(`  ${d.text}`, d.level==='ok'?'#00ff88':d.level==='err'?'#ff4466':'#c8d8e8');
+              if (d.type === 'success') { ulog(`  ${d.text}`, '#00ff88'); gitPulled = true; }
+              if (d.type === 'error')   ulog(`  ${d.text}`, '#ff4466');
+            } catch {}
+          });
+        }
+      } else {
+        ulog('  ⚠ Setup API offline — git pull skipped', '#ffaa00');
+        ulog('  → Start setup-api: sudo node sandbox/setup-api.js', '#445566');
       }
-    } catch(e){ ulog('  ⚠ GitHub check skipped', '#ffaa00'); }
-    await delay(400);
+    } catch(e) {
+      ulog('  ⚠ Setup API not reachable — git pull skipped', '#ffaa00');
+    }
+    await delay(300);
 
     // Done
     const now = new Date().toLocaleString();
     ulog('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━', '#1a2840');
-    ulog(`✅ System update complete — ${now}`, '#00ff88');
+    ulog(`✅ Update complete — ${now}`, '#00ff88');
+    if (gitPulled) ulog('🔁 Code updated — refresh browser to load new version', '#00cfff');
     setUpdateState('done');
     setLastUpdated(now);
     localStorage.setItem('hermes_last_update', now);
