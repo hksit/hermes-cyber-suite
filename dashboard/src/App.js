@@ -318,9 +318,167 @@ export default function App() {
     { id:'backups',      label:'Regular Backups',           desc:'Backups taken, retained, and tested',         icon:'💾' },
   ];
   const E8_LEVELS = ['N/A','Level 0','Level 1','Level 2','Level 3'];
+
+  // Level 3 verification commands — real commands a human runs to prove each control
+  const E8_VERIFY = {
+    patch_app: {
+      what: 'All apps patched within 48hr of critical CVE; vulnerability scanner shows zero critical unpatched apps',
+      windows: [
+        'wmic qfe list brief /format:table            # list installed patches',
+        'winget upgrade --all --dry-run               # check pending app updates',
+        'Get-WmiObject -Class Win32_QuickFixEngineering | Sort-Object InstalledOn | Select-Object -Last 10',
+      ],
+      linux: [
+        'apt list --upgradable 2>/dev/null            # Debian/Ubuntu pending updates',
+        'yum check-update                             # RHEL/CentOS pending updates',
+        'rpm -qa --last | head -20                    # recently installed packages',
+        'dpkg -l | grep -i "linux-image"              # kernel versions installed',
+      ],
+      tool: 'nmap --script vuln <target>  →  zero CRITICAL CVEs in output = passing',
+    },
+    patch_os: {
+      what: 'OS patched within 48hr of critical release; no supported OS version end-of-life',
+      windows: [
+        'winver                                       # check Windows build number',
+        'systeminfo | findstr /B /C:"OS"             # full OS version info',
+        'Get-HotFix | Sort-Object InstalledOn -Desc | Select-Object -First 5',
+        'wuauclt /detectnow                          # trigger Windows Update check',
+      ],
+      linux: [
+        'uname -r                                     # running kernel version',
+        'cat /etc/os-release                          # distro + version',
+        'last reboot | head -5                        # when last rebooted (patch applied)',
+        'apt-get -s upgrade 2>/dev/null | grep -i security  # security-only pending',
+      ],
+      tool: 'nmap -O <target>  →  compare OS version against CVE database',
+    },
+    mfa: {
+      what: 'MFA enforced on ALL remote access, ALL admin accounts, ALL privileged systems — no bypass possible',
+      windows: [
+        '# Check Azure AD / Entra MFA status:',
+        'Get-MsolUser -All | Where-Object {$_.StrongAuthenticationMethods.Count -eq 0}  # users WITHOUT MFA',
+        '# Should return empty list = all users have MFA',
+        'dsregcmd /status                             # check device Azure AD join + MFA state',
+      ],
+      linux: [
+        'grep -r "pam_google_authenticator\|pam_duo\|pam_oath" /etc/pam.d/  # MFA PAM modules',
+        'sshd -T | grep -i "authentication\|pubkey\|password"  # SSH auth methods',
+        'grep "AuthenticationMethods" /etc/ssh/sshd_config     # must show publickey,keyboard-interactive',
+      ],
+      tool: 'Try SSH login with password only — if MFA enforced, it should require OTP or hardware key',
+    },
+    restrict_adm: {
+      what: 'Admin accounts never used for email/browsing. Zero standing admin access — time-limited elevation only',
+      windows: [
+        'net localgroup Administrators               # list local admins',
+        'Get-LocalGroupMember -Group "Administrators" # PowerShell version',
+        'query user                                  # who is logged in right now',
+        '# Check for admin token on current session:',
+        'whoami /groups | findstr "S-1-5-32-544"    # 544 = Administrators group — should NOT appear for daily use account',
+      ],
+      linux: [
+        'grep -v "^#" /etc/sudoers                  # who has sudo rights',
+        'getent group sudo wheel                     # users in sudo/wheel group',
+        'last | grep root | head -10                 # recent root logins (should be minimal)',
+        'aureport --auth --summary 2>/dev/null       # auditd auth summary',
+        'cat /var/log/auth.log | grep "sudo:" | tail -20  # sudo usage log',
+      ],
+      tool: 'Check no admin is logged in during business hours for non-admin tasks',
+    },
+    app_control: {
+      what: 'Only signed, approved apps can run. Any unsigned executable blocked automatically and logged',
+      windows: [
+        '# Check AppLocker policy:',
+        'Get-AppLockerPolicy -Effective | Format-List',
+        'Get-AppLockerPolicy -Effective -Xml         # full XML policy',
+        '# Check Windows Defender Application Control (WDAC):',
+        'Get-CIPolicyIdInfo                          # list WDAC policies',
+        'citool --list-policies                      # list enforced CI policies',
+        '# Test: try running an unsigned exe — should be blocked',
+      ],
+      linux: [
+        '# Check AppArmor:',
+        'aa-status                                   # AppArmor status + profiles',
+        'apparmor_status                             # alternative command',
+        '# Check SELinux:',
+        'getenforce                                  # Enforcing = good, Permissive = warning',
+        'sestatus                                    # full SELinux status',
+        '# Check file integrity (AIDE):',
+        'aide --check 2>/dev/null | head -20         # file integrity check',
+      ],
+      tool: 'nmap --script=http-shellshock — if app control works, exploit tools are blocked from running',
+    },
+    macro: {
+      what: 'Office macros blocked org-wide by Group Policy. Only digitally signed macros from trusted publishers allowed',
+      windows: [
+        '# Check via registry (Group Policy applied):',
+        'reg query HKCU\\Software\\Microsoft\\Office\\16.0\\Word\\Security /v VBAWarnings',
+        '# Value: 4 = all macros disabled (best), 2 = signed only, 1 = all enabled (FAIL)',
+        'reg query HKLM\\Software\\Policies\\Microsoft\\Office\\16.0\\Word\\Security /v VBAWarnings',
+        '# Check all Office apps:',
+        'Get-ItemProperty "HKCU:\\Software\\Microsoft\\Office\\*\\*\\Security" -Name VBAWarnings -ErrorAction SilentlyContinue',
+      ],
+      linux: [
+        '# LibreOffice macro security:',
+        'cat ~/.config/libreoffice/4/user/registrymodifications.xcu | grep -i macro',
+        '# Check for macro execution in recent docs:',
+        'find ~/.config/libreoffice -name "*.log" -exec grep -i macro {} \\;',
+      ],
+      tool: 'Send a test .docm file with a macro that just writes a file — verify it is blocked',
+    },
+    user_app_hard: {
+      what: 'Browsers hardened: Flash disabled, ads blocked, JavaScript restricted where possible, PDF viewer sandboxed',
+      windows: [
+        '# Chrome policies (Group Policy applied):',
+        'reg query "HKLM\\SOFTWARE\\Policies\\Google\\Chrome" /s',
+        '# Check extensions allowed/blocked:',
+        'reg query "HKLM\\SOFTWARE\\Policies\\Google\\Chrome\\ExtensionInstallBlocklist"',
+        '# Check if Flash is gone:',
+        'reg query "HKCU\\SOFTWARE\\Macromedia\\FlashPlayer" 2>nul || echo "Flash not found — PASS"',
+        '# Edge policies:',
+        'reg query "HKLM\\SOFTWARE\\Policies\\Microsoft\\Edge" /s',
+      ],
+      linux: [
+        '# Check Firefox policies:',
+        'cat /etc/firefox/policies/policies.json 2>/dev/null | python3 -m json.tool',
+        '# Check if Flash plugin present:',
+        'find /usr -name "libflashplayer*" 2>/dev/null && echo "FLASH FOUND — FAIL" || echo "No Flash — PASS"',
+        '# Check Chrome policies:',
+        'cat /etc/opt/chrome/policies/managed/*.json 2>/dev/null',
+      ],
+      tool: 'whatweb + nikto — check if server leaks browser/client details that hardening should hide',
+    },
+    backups: {
+      what: 'Backups taken daily, stored offline/offsite, restore tested quarterly — restore time < 1 hour',
+      windows: [
+        '# Check Windows Backup status:',
+        'wbadmin get status',
+        'wbadmin get versions                        # list backup versions',
+        '# Check shadow copies (VSS):',
+        'vssadmin list shadows',
+        '# Check backup job in Task Scheduler:',
+        'schtasks /query /fo LIST | findstr /i "backup"',
+        '# Azure Backup status:',
+        'az backup job list --resource-group <rg> --vault-name <vault> --output table',
+      ],
+      linux: [
+        '# Check rsync / cron backup jobs:',
+        'crontab -l | grep -i "rsync\|backup\|dump"',
+        'cat /etc/cron.d/* | grep -i backup',
+        '# Check if backup destination is mounted:',
+        'mount | grep -i "backup\|nas\|nfs\|cifs"',
+        '# Check recent backup files:',
+        'find /backup /mnt/backup -name "*.tar.gz" -newer /tmp -mtime -1 2>/dev/null | head',
+        '# Verify backup integrity:',
+        'tar -tzf /backup/latest.tar.gz > /dev/null && echo "BACKUP READABLE — PASS"',
+      ],
+      tool: 'Simulate ransomware: delete a test file, restore from backup — if restored in < 1hr = Level 3',
+    },
+  };
   const [e8Assessment, setE8Assessment] = useState(() => Object.fromEntries(ASD_E8.map(e=>[e.id,{level:'N/A',notes:''}])));
   const [showE8, setShowE8] = useState(false);
   const [showRiskMatrix, setShowRiskMatrix] = useState(false);
+  const [e8VerifyOpen, setE8VerifyOpen] = useState({});
 
   // ── Job Queue ─────────────────────────────────────────────
   const JOB_STATUS = { QUEUED:'QUEUED', RUNNING:'RUNNING', DONE:'DONE', FAILED:'FAILED' };
@@ -1863,23 +2021,62 @@ export default function App() {
                   </div>
                   <a href="https://www.cyber.gov.au/resources-business-and-government/essential-cyber-security/essential-eight" target="_blank" rel="noreferrer" style={{fontSize:9,color:'#ffaa0066',textDecoration:'none'}}>↗ ASD.gov.au</a>
                 </div>
-                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))',gap:10}}>
-                  {ASD_E8.map(e=>(
-                    <div key={e.id} style={{background:'#070500',border:'1px solid #ffaa0022',borderRadius:6,padding:10}}>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(300px,1fr))',gap:10}}>
+                  {ASD_E8.map(e=>{
+                    const vOpen = e8VerifyOpen[e.id];
+                    const vData = E8_VERIFY[e.id];
+                    const lvlColor = {'N/A':'#334455','Level 0':'#ff4466','Level 1':'#ff8800','Level 2':'#ffd740','Level 3':'#00ff88'}[e8Assessment[e.id].level]||'#c8d8e8';
+                    return (
+                    <div key={e.id} style={{background:'#070500',border:`1px solid ${e8Assessment[e.id].level==='Level 3'?'#00ff8844':'#ffaa0022'}`,borderRadius:6,padding:10}}>
                       <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6}}>
                         <span style={{fontSize:11,color:'#c8b060'}}>{e.icon} {e.label}</span>
                         <select value={e8Assessment[e.id].level} onChange={ev=>setE8Assessment(a=>({...a,[e.id]:{...a[e.id],level:ev.target.value}}))}
-                          style={{background:'#0a0800',border:'1px solid #ffaa0033',color:{
-                            'N/A':'#334455','Level 0':'#ff4466','Level 1':'#ff8800','Level 2':'#ffd740','Level 3':'#00ff88'
-                          }[e8Assessment[e.id].level]||'#c8d8e8',padding:'2px 6px',borderRadius:4,fontSize:10,fontFamily:'monospace'}}>
+                          style={{background:'#0a0800',border:'1px solid #ffaa0033',color:lvlColor,padding:'2px 6px',borderRadius:4,fontSize:10,fontFamily:'monospace'}}>
                           {E8_LEVELS.map(l=><option key={l}>{l}</option>)}
                         </select>
                       </div>
                       <div style={{fontSize:9,color:'#445566',marginBottom:6,lineHeight:1.5}}>{e.desc}</div>
                       <input placeholder="Notes..." value={e8Assessment[e.id].notes} onChange={ev=>setE8Assessment(a=>({...a,[e.id]:{...a[e.id],notes:ev.target.value}}))}
-                        style={{width:'100%',background:'#0a0800',border:'1px solid #1a1500',color:'#a08840',padding:'4px 8px',borderRadius:4,fontSize:10,fontFamily:'monospace'}}/>
+                        style={{width:'100%',background:'#0a0800',border:'1px solid #1a1500',color:'#a08840',padding:'4px 8px',borderRadius:4,fontSize:10,fontFamily:'monospace',marginBottom:6}}/>
+                      {/* Verify commands toggle */}
+                      <button onClick={()=>setE8VerifyOpen(o=>({...o,[e.id]:!o[e.id]}))}
+                        style={{width:'100%',background:vOpen?'#001a0a':'transparent',border:`1px solid ${vOpen?'#00ff8855':'#1a2a1a'}`,color:vOpen?'#00ff88':'#334455',padding:'4px 8px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace',textAlign:'left',display:'flex',alignItems:'center',gap:6}}>
+                        <span>{vOpen?'▼':'▶'}</span> HOW TO VERIFY LEVEL 3
+                      </button>
+                      {vOpen && vData && (
+                        <div style={{marginTop:6,background:'#000d04',border:'1px solid #00ff8822',borderRadius:4,padding:10}}>
+                          <div style={{fontSize:9,color:'#00ff8899',marginBottom:8,lineHeight:1.6}}>✓ Level 3 means: <span style={{color:'#00cc66'}}>{vData.what}</span></div>
+                          {vData.windows && (<>
+                            <div style={{fontSize:8,color:'#4fc3f7',letterSpacing:1,marginBottom:4}}>🪟 WINDOWS COMMANDS</div>
+                            <div style={{background:'#000',borderRadius:4,padding:8,marginBottom:8}}>
+                              {vData.windows.map((cmd,i)=>(
+                                <div key={i} style={{fontFamily:'monospace',fontSize:9,color:cmd.startsWith('#')?'#334455':'#00ff88',lineHeight:1.8,cursor:'pointer',userSelect:'all'}}
+                                  onClick={()=>navigator.clipboard&&navigator.clipboard.writeText(cmd.split('#')[0].trim())} title="Click to copy">
+                                  {cmd}
+                                </div>
+                              ))}
+                            </div>
+                          </>)}
+                          {vData.linux && (<>
+                            <div style={{fontSize:8,color:'#ff8800',letterSpacing:1,marginBottom:4}}>🐧 LINUX / KALI COMMANDS</div>
+                            <div style={{background:'#000',borderRadius:4,padding:8,marginBottom:8}}>
+                              {vData.linux.map((cmd,i)=>(
+                                <div key={i} style={{fontFamily:'monospace',fontSize:9,color:cmd.startsWith('#')?'#334455':'#ffaa00',lineHeight:1.8,cursor:'pointer',userSelect:'all'}}
+                                  onClick={()=>navigator.clipboard&&navigator.clipboard.writeText(cmd.split('#')[0].trim())} title="Click to copy">
+                                  {cmd}
+                                </div>
+                              ))}
+                            </div>
+                          </>)}
+                          {vData.tool && (
+                            <div style={{fontSize:9,color:'#7c4dff',background:'#0a0518',border:'1px solid #7c4dff33',borderRadius:4,padding:6,lineHeight:1.6}}>
+                              🛠 Tool test: {vData.tool}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
-                  ))}
+                  );})}
                 </div>
                 {/* E8 summary bar */}
                 <div style={{marginTop:12,display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
