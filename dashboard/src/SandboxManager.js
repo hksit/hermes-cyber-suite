@@ -104,7 +104,7 @@ export default function SandboxManager({ onClose }) {
     setSetupLines([]);
     addSetup(`▶ ${label}`, 'head');
     try {
-      const res = await fetch(`${SETUP_API}${endpoint}`, { method: 'POST', signal: AbortSignal.timeout(240000) });
+      const res = await fetch(`${SETUP_API}${endpoint}`, { method: 'POST', signal: AbortSignal.timeout(600000) });
       if (!res.ok && !res.body) throw new Error(`HTTP ${res.status}`);
       const reader = res.body.getReader();
       const dec = new TextDecoder();
@@ -377,54 +377,77 @@ export default function SandboxManager({ onClose }) {
 
             {/* SETUP STEPS */}
             <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
-              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:10 }}>FULL SETUP (CLICK IN ORDER)</div>
+              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:10 }}>FULL SETUP — CLICK EACH BUTTON IN ORDER</div>
               {[
-                { id:'node',    icon:'1️⃣', label:'Install Node.js',    endpoint:'/install-node',    color:CYAN   },
-                { id:'docker',  icon:'2️⃣', label:'Install Docker',      endpoint:'/install-docker',  color:CYAN   },
-                { id:'apis',    icon:'3️⃣', label:'Start APIs',          endpoint:'/start-apis',      color:GREEN  },
-                { id:'autostart',icon:'4️⃣',label:'Auto-start on Boot',  endpoint:'/install-service', color:ORANGE },
-              ].map(s => (
-                <button key={s.id}
-                  onClick={() => runSetupStep(s.endpoint, s.label)}
-                  disabled={!!fixRunning || !diag.setupApi}
-                  style={{
-                    width:'100%', marginBottom:6, padding:'9px 12px',
-                    background:'#040810', border:`1px solid ${diag.setupApi?s.color+'44':'#1a2840'}`,
-                    color: diag.setupApi ? s.color : '#2a3a4a', borderRadius:6,
-                    cursor: fixRunning||!diag.setupApi ? 'not-allowed':'pointer',
-                    fontSize:11, fontFamily:'monospace', fontWeight:700,
-                    textAlign:'left', display:'flex', alignItems:'center', gap:8,
-                    opacity: !diag.setupApi ? 0.4 : 1,
-                  }}>
-                  <span style={{ fontSize:14 }}>{fixRunning===s.endpoint ? '⏳' : s.icon}</span>
-                  <span>{fixRunning===s.endpoint ? `Running...` : s.label}</span>
-                </button>
-              ))}
+                { id:'node',      icon:'1', label:'Install Node.js',       sub:'Required to run APIs',          endpoint:'/install-node',    color:CYAN   },
+                { id:'docker',    icon:'2', label:'Install Docker',         sub:'Required for safe scanning',    endpoint:'/install-docker',  color:CYAN   },
+                { id:'sandbox',   icon:'3', label:'Build Sandbox Image',    sub:'Builds the scan container',     endpoint:'/build-sandbox',   color:CYAN   },
+                { id:'apis',      icon:'4', label:'Start APIs',             sub:'Starts all 3 backend services', endpoint:'/start-apis',      color:GREEN  },
+                { id:'container', icon:'5', label:'Start Sandbox Container',sub:'Launches the Docker container', endpoint:'/start-container', color:GREEN  },
+                { id:'autostart', icon:'6', label:'Auto-start on Boot',     sub:'Never need to restart manually',endpoint:'/install-service', color:ORANGE },
+              ].map(s => {
+                const busy = fixRunning === s.endpoint;
+                const canRun = diag.setupApi && !fixRunning;
+                return (
+                  <button key={s.id}
+                    onClick={() => canRun && runSetupStep(s.endpoint, s.label)}
+                    disabled={!canRun}
+                    style={{
+                      width:'100%', marginBottom:6, padding:'9px 12px',
+                      background: busy ? '#001a0a' : '#040810',
+                      border:`1px solid ${canRun ? s.color+'66' : '#1a2840'}`,
+                      color: busy ? GREEN : canRun ? s.color : '#2a3a4a',
+                      borderRadius:6,
+                      cursor: canRun ? 'pointer' : 'not-allowed',
+                      fontSize:11, fontFamily:'monospace', fontWeight:700,
+                      textAlign:'left', display:'flex', alignItems:'center', gap:10,
+                      opacity: !diag.setupApi ? 0.4 : 1,
+                      transition:'all 0.2s',
+                    }}>
+                    <span style={{
+                      width:22, height:22, borderRadius:'50%',
+                      background: busy ? GREEN+'22' : s.color+'22',
+                      border:`1px solid ${busy ? GREEN : s.color}`,
+                      display:'flex', alignItems:'center', justifyContent:'center',
+                      fontSize:10, flexShrink:0,
+                      color: busy ? GREEN : s.color,
+                    }}>{busy ? '…' : s.icon}</span>
+                    <span style={{ flex:1 }}>
+                      <span style={{ display:'block' }}>{busy ? `Running — please wait...` : s.label}</span>
+                      <span style={{ display:'block', fontSize:9, opacity:0.5, fontWeight:400, marginTop:1 }}>{s.sub}</span>
+                    </span>
+                  </button>
+                );
+              })}
               {!diag.setupApi && (
-                <div style={{ fontSize:9, color:ORANGE, marginTop:4, lineHeight:1.5 }}>
-                  ⚠ Setup API offline — run install.sh first<br/>
-                  (see ONE-CLICK FIXES above)
+                <div style={{ fontSize:10, color:ORANGE, marginTop:6, padding:'8px 10px', background:'#1a0800', borderRadius:5, border:`1px solid ${ORANGE}44`, lineHeight:1.6 }}>
+                  ⚠ Setup API is offline.<br/>
+                  Open a terminal and run:<br/>
+                  <span style={{ color:CYAN, fontFamily:'monospace' }}>sudo bash ~/hermes-cyber-suite/install.sh</span><br/>
+                  Then come back and click buttons 1–6 above.
                 </div>
               )}
             </div>
 
-            {/* SANDBOX CONTAINER */}
+            {/* SANDBOX CONTAINER STATUS */}
             <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
               <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:8 }}>SANDBOX CONTAINER</div>
-              <button onClick={startContainer} disabled={diag.sandboxRunning || !diag.sandbox}
+              <button onClick={startContainer} disabled={diag.sandboxRunning || !diag.sandbox || !!fixRunning}
                 style={{
                   width:'100%', padding:'10px',
-                  background: diag.sandboxRunning?'#001a0a':!diag.sandbox?'#0a0005':`linear-gradient(135deg,#003310,#005522)`,
-                  border:`1px solid ${diag.sandboxRunning?GREEN+'44':!diag.sandbox?'#1a1020':GREEN}`,
-                  color: diag.sandboxRunning?GREEN+'66':!diag.sandbox?'#334455':GREEN,
-                  borderRadius:6, cursor:(diag.sandboxRunning||!diag.sandbox)?'not-allowed':'pointer',
+                  background: diag.sandboxRunning ? '#001a0a' : `linear-gradient(135deg,#003310,#005522)`,
+                  border:`1px solid ${diag.sandboxRunning ? GREEN+'44' : GREEN}`,
+                  color: diag.sandboxRunning ? GREEN+'88' : GREEN,
+                  borderRadius:6,
+                  cursor: (diag.sandboxRunning || !diag.sandbox || !!fixRunning) ? 'not-allowed' : 'pointer',
                   fontSize:12, fontFamily:'monospace', fontWeight:700,
+                  opacity: !diag.sandbox ? 0.4 : 1,
                 }}>
-                {diag.sandboxRunning ? '✅ SANDBOX RUNNING' : !diag.sandbox ? '⚠ Start APIs first' : '▶ START SANDBOX'}
+                {diag.sandboxRunning ? '✅ SANDBOX RUNNING' : '▶ START SANDBOX'}
               </button>
               <button onClick={() => fetch(`${SANDBOX_API}/stop`,{method:'POST'}).then(runDiag)}
-                disabled={!diag.sandbox}
-                style={{ width:'100%', marginTop:5, padding:'7px', background:'transparent', border:`1px solid #ff446633`, color:!diag.sandbox?'#2a1020':RED, borderRadius:5, cursor:!diag.sandbox?'not-allowed':'pointer', fontSize:10, fontFamily:'monospace' }}>
+                disabled={!diag.sandboxRunning}
+                style={{ width:'100%', marginTop:5, padding:'7px', background:'transparent', border:`1px solid #ff446633`, color: diag.sandboxRunning ? RED : '#2a1020', borderRadius:5, cursor: diag.sandboxRunning ? 'pointer' : 'not-allowed', fontSize:10, fontFamily:'monospace' }}>
                 ⏹ STOP SANDBOX
               </button>
             </div>

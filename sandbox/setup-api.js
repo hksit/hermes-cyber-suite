@@ -1,277 +1,382 @@
 /**
  * setup-api.js — port 7790
- * Handles 4 one-time setup steps for the Hermes Cyber Suite.
- * Each endpoint streams SSE output so the UI shows live progress.
+ * Runs as root (via systemd or sudo node).
+ * Each POST endpoint streams live output via SSE so the UI shows progress.
  *
- * IMPORTANT: This runs with sudo privileges for install steps.
- * Start via: sudo node sandbox/setup-api.js
- * Or via install.sh which sets up the systemd service.
+ * Endpoints:
+ *   POST /install-node     — install Node.js 20
+ *   POST /install-docker   — install Docker + start service
+ *   POST /build-sandbox    — build hermes-sandbox Docker image
+ *   POST /start-apis       — start sandbox-api + local-check-api via systemd
+ *   POST /install-service  — write systemd units + enable auto-start on boot
+ *   GET  /health           — health check
  */
 
-const http  = require('http');
-const { spawn } = require('child_process');
-const path  = require('path');
-const fs    = require('fs');
+'use strict';
+const http   = require('http');
+const { spawn, execSync } = require('child_process');
+const path   = require('path');
+const fs     = require('fs');
 
-const PORT    = 7790;
-const ROOT    = path.resolve(__dirname, '..');
-const SCRIPTS = ROOT; // install.sh and start-apis.sh are at repo root
+const PORT = 7790;
+const ROOT = path.resolve(__dirname, '..');
+const REAL_USER = process.env.SUDO_USER || process.env.USER || 'kali';
 
-// ── SSE helpers ───────────────────────────────────────────────────────────────
-function sseHeaders(res) {
+// ── SSE helpers ───────────────────────────────────────────────────────
+function sse(res) {
   res.writeHead(200, {
-    'Content-Type':  'text/event-stream',
+    'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
-    'Connection':    'keep-alive',
+    'Connection': 'keep-alive',
     'Access-Control-Allow-Origin': '*',
   });
 }
-
-function sendLine(res, text, level = 'out') {
+function line(res, text, level = 'out') {
   res.write(`data: ${JSON.stringify({ type: 'line', text, level })}\n\n`);
 }
-
-function sendSuccess(res, text = '✅ Done') {
+function done(res, text) {
   res.write(`data: ${JSON.stringify({ type: 'success', text })}\n\n`);
+  res.end();
 }
-
-function sendError(res, text = '❌ Failed') {
+function fail(res, text) {
   res.write(`data: ${JSON.stringify({ type: 'error', text })}\n\n`);
+  res.end();
 }
 
-// ── Run a shell command, stream output via SSE, resolve with exit code ────────
-function runCmd(res, cmd, args = [], opts = {}) {
-  return new Promise((resolve) => {
-    sendLine(res, `$ ${cmd} ${args.join(' ')}`, 'cmd');
-    const proc = spawn(cmd, args, {
-      cwd: opts.cwd || ROOT,
+// Run a shell command, stream output, return exit code
+function run(res, cmd, args = [], cwd = ROOT) {
+  return new Promise(resolve => {
+    line(res, `$ ${cmd} ${args.join(' ')}`, 'cmd');
+    const p = spawn(cmd, args, {
+      cwd,
       env: { ...process.env, DEBIAN_FRONTEND: 'noninteractive' },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-
-    proc.stdout.on('data', d => d.toString().split('\n').filter(Boolean).forEach(l => sendLine(res, l, 'out')));
-    proc.stderr.on('data', d => d.toString().split('\n').filter(Boolean).forEach(l => sendLine(res, l, 'dim')));
-    proc.on('close', code => resolve(code));
+    p.stdout.on('data', d => d.toString().split('\n').filter(Boolean).forEach(l => line(res, l)));
+    p.stderr.on('data', d => d.toString().split('\n').filter(Boolean).forEach(l => line(res, l, 'dim')));
+    p.on('close', code => resolve(code));
   });
 }
 
-// ── STEP 1: Install Node.js ───────────────────────────────────────────────────
+// Wait ms
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+// ── STEP 1: Install Node.js 20 ────────────────────────────────────────
 async function installNode(res) {
-  sseHeaders(res);
-  sendLine(res, '📦 Installing Node.js & npm...', 'head');
+  sse(res);
+  line(res, '📦 Checking Node.js...', 'head');
 
-  // Check if already installed
-  const check = await runCmd(res, 'node', ['--version']);
-  if (check === 0) {
-    const r = await new Promise(resolve => {
-      const p = spawn('node', ['--version']);
-      let v = '';
-      p.stdout.on('data', d => v += d);
-      p.on('close', c => resolve(v.trim()));
-    });
-    sendLine(res, `ℹ️  Node.js already installed: ${r}`, 'ok');
-    sendSuccess(res, `✅ Node.js ready (${r})`);
-    res.end();
-    return;
+  // Check version
+  try {
+    const v = execSync('node --version 2>/dev/null', { encoding: 'utf8' }).trim();
+    const major = parseInt(v.replace('v', '').split('.')[0]);
+    if (major >= 16) {
+      line(res, `Node.js ${v} already installed (v16+ required)`, 'ok');
+      return done(res, `✅ Node.js ${v} ready`);
+    }
+    line(res, `Node.js ${v} is too old — upgrading to v20...`, 'warn');
+  } catch (_) {
+    line(res, 'Node.js not found — installing v20...', 'info');
   }
 
-  sendLine(res, 'Installing via apt...', 'info');
-  let code = await runCmd(res, 'apt-get', ['update', '-qq']);
-  if (code !== 0) {
-    // Try without sudo (maybe running as root already)
-    code = await runCmd(res, 'apt-get', ['install', '-y', 'nodejs', 'npm']);
+  line(res, 'Adding NodeSource v20 repository...', 'info');
+  const setup = await run(res, 'bash', ['-c',
+    'curl -fsSL https://deb.nodesource.com/setup_20.x | bash -'
+  ]);
+  if (setup !== 0) {
+    line(res, 'NodeSource setup failed — trying apt directly...', 'warn');
+    await run(res, 'apt-get', ['update', '-qq']);
+    const r = await run(res, 'apt-get', ['install', '-y', 'nodejs']);
+    if (r !== 0) return fail(res, '❌ Node.js install failed — check internet connection');
   } else {
-    code = await runCmd(res, 'apt-get', ['install', '-y', 'nodejs', 'npm']);
+    await run(res, 'apt-get', ['install', '-y', 'nodejs']);
   }
 
-  if (code === 0) {
-    sendSuccess(res, '✅ Node.js installed successfully');
-  } else {
-    sendError(res, '❌ Install failed — run: sudo apt-get install -y nodejs npm');
+  try {
+    const v = execSync('node --version 2>/dev/null', { encoding: 'utf8' }).trim();
+    return done(res, `✅ Node.js ${v} installed`);
+  } catch (_) {
+    return fail(res, '❌ Node.js install failed');
   }
-  res.end();
 }
 
-// ── STEP 2: Install Docker ────────────────────────────────────────────────────
+// ── STEP 2: Install Docker ────────────────────────────────────────────
 async function installDocker(res) {
-  sseHeaders(res);
-  sendLine(res, '🐳 Installing Docker...', 'head');
+  sse(res);
+  line(res, '🐳 Checking Docker...', 'head');
 
-  // Check if already installed
-  const check = await runCmd(res, 'docker', ['--version']);
-  if (check === 0) {
-    sendLine(res, 'ℹ️  Docker already installed', 'ok');
-    // Make sure service is running
-    sendLine(res, 'Starting docker service...', 'info');
-    await runCmd(res, 'systemctl', ['start', 'docker']);
-    sendSuccess(res, '✅ Docker ready');
-    res.end();
-    return;
+  try {
+    const v = execSync('docker --version 2>/dev/null', { encoding: 'utf8' }).trim();
+    line(res, `${v} already installed`, 'ok');
+  } catch (_) {
+    line(res, 'Docker not found — installing docker.io...', 'info');
+    await run(res, 'apt-get', ['update', '-qq']);
+    const r = await run(res, 'apt-get', ['install', '-y', 'docker.io']);
+    if (r !== 0) return fail(res, '❌ Docker install failed — check: sudo apt-get install docker.io');
+    line(res, 'Docker installed', 'ok');
   }
 
-  sendLine(res, 'Installing docker.io via apt...', 'info');
-  await runCmd(res, 'apt-get', ['update', '-qq']);
-  let code = await runCmd(res, 'apt-get', ['install', '-y', 'docker.io']);
+  line(res, 'Starting Docker service...', 'info');
+  await run(res, 'systemctl', ['enable', 'docker']);
+  await run(res, 'systemctl', ['start', 'docker']);
+  await wait(2000);
 
-  if (code !== 0) {
-    sendError(res, '❌ Docker install failed — run: sudo apt-get install -y docker.io');
-    res.end();
-    return;
+  try {
+    execSync('docker info >/dev/null 2>&1');
+    line(res, 'Docker daemon running', 'ok');
+  } catch (_) {
+    return fail(res, '❌ Docker daemon not responding — try: sudo systemctl restart docker');
   }
 
-  sendLine(res, 'Enabling docker service...', 'info');
-  await runCmd(res, 'systemctl', ['enable', 'docker']);
-  await runCmd(res, 'systemctl', ['start',  'docker']);
+  // Add user to docker group
+  try {
+    execSync(`usermod -aG docker ${REAL_USER} 2>/dev/null`);
+    line(res, `${REAL_USER} added to docker group`, 'ok');
+  } catch (_) {}
 
-  // Add current user to docker group
-  const user = process.env.SUDO_USER || process.env.USER || 'ubuntu';
-  sendLine(res, `Adding ${user} to docker group...`, 'info');
-  await runCmd(res, 'usermod', ['-aG', 'docker', user]);
-
-  sendSuccess(res, '✅ Docker installed & enabled');
-  res.end();
+  return done(res, '✅ Docker installed and running');
 }
 
-// ── STEP 3: Start APIs ────────────────────────────────────────────────────────
+// ── STEP 3: Build sandbox Docker image ───────────────────────────────
+async function buildSandbox(res) {
+  sse(res);
+  line(res, '🔨 Building sandbox Docker image...', 'head');
+
+  // Check Docker is running
+  try {
+    execSync('docker info >/dev/null 2>&1');
+  } catch (_) {
+    return fail(res, '❌ Docker is not running — click "Install Docker" first');
+  }
+
+  // Check if already built
+  try {
+    execSync('docker image inspect hermes-sandbox:latest >/dev/null 2>&1');
+    line(res, 'Image hermes-sandbox:latest already exists — rebuilding...', 'info');
+    // Remove old image so we get a clean build
+    await run(res, 'docker', ['rmi', 'hermes-sandbox:latest', '--force']);
+  } catch (_) {
+    line(res, 'Building fresh image from Dockerfile...', 'info');
+  }
+
+  const dockerfileDir = path.join(ROOT, 'sandbox');
+  line(res, `Using Dockerfile at: ${dockerfileDir}`, 'dim');
+  line(res, 'This takes 2-5 minutes on first run...', 'info');
+
+  const r = await run(res, 'docker', [
+    'build', '-t', 'hermes-sandbox:latest', '--no-cache', '.'
+  ], dockerfileDir);
+
+  if (r !== 0) return fail(res, '❌ Docker build failed — check output above');
+
+  // Verify
+  try {
+    execSync('docker image inspect hermes-sandbox:latest >/dev/null 2>&1');
+    line(res, 'Image verified', 'ok');
+  } catch (_) {
+    return fail(res, '❌ Image build appeared to succeed but image not found');
+  }
+
+  return done(res, '✅ Sandbox image ready');
+}
+
+// ── STEP 4: Start APIs via systemd ────────────────────────────────────
 async function startApis(res) {
-  sseHeaders(res);
-  sendLine(res, '▶ Starting Hermes APIs...', 'head');
+  sse(res);
+  line(res, '▶ Starting Hermes APIs...', 'head');
 
-  const script = path.join(ROOT, 'start-apis.sh');
-  if (!fs.existsSync(script)) {
-    sendError(res, `❌ start-apis.sh not found at ${script}`);
-    res.end();
-    return;
-  }
+  // Write systemd units if missing
+  const nodeBin = execSync('which node', { encoding: 'utf8' }).trim();
 
-  // Make executable
-  await runCmd(res, 'chmod', ['+x', script]);
-
-  sendLine(res, 'Stopping any stale processes...', 'info');
-  await runCmd(res, 'pkill', ['-f', 'sandbox-api.js']).catch(() => {});
-  await runCmd(res, 'pkill', ['-f', 'local-check-api.js']).catch(() => {});
-
-  sendLine(res, 'Starting APIs in background...', 'info');
-
-  // Start sandbox-api.js
-  const sb = spawn('node', [path.join(ROOT, 'sandbox', 'sandbox-api.js')], {
-    cwd: ROOT,
-    detached: true,
-    stdio: 'ignore',
-  });
-  sb.unref();
-  sendLine(res, `✓ sandbox-api.js started (PID ${sb.pid}) — port 7788`, 'ok');
-
-  // Start local-check-api.js
-  const lc = spawn('node', [path.join(ROOT, 'sandbox', 'local-check-api.js')], {
-    cwd: ROOT,
-    detached: true,
-    stdio: 'ignore',
-  });
-  lc.unref();
-  sendLine(res, `✓ local-check-api.js started (PID ${lc.pid}) — port 7789`, 'ok');
-
-  // Brief wait then verify
-  await new Promise(r => setTimeout(r, 2000));
-  sendLine(res, 'Verifying APIs...', 'info');
-
-  const check7788 = await runCmd(res, 'curl', ['-sf', 'http://127.0.0.1:7788/status', '-o', '/dev/null']);
-  if (check7788 === 0) {
-    sendLine(res, '✓ Sandbox API (7788) responding', 'ok');
-  } else {
-    sendLine(res, '⚠  Sandbox API not ready yet — give it a few seconds', 'warn');
-  }
-
-  sendSuccess(res, '✅ APIs started — sandbox ready to use');
-  res.end();
-}
-
-// ── STEP 4: Install systemd service ──────────────────────────────────────────
-async function installService(res) {
-  sseHeaders(res);
-  sendLine(res, '⚙️  Installing auto-start service...', 'head');
-
-  const user   = process.env.SUDO_USER || process.env.USER || 'ubuntu';
-  const home   = process.env.HOME || `/home/${user}`;
-  const script = path.join(ROOT, 'start-apis.sh');
-
-  const serviceContent = `[Unit]
-Description=Hermes Cyber Suite — Sandbox & Check APIs
+  function writeUnit(name, desc, user, execStart, wd) {
+    const homeDir = execSync(`eval echo ~${user} 2>/dev/null || echo /root`, { encoding: 'utf8' }).trim();
+    const unit = `[Unit]
+Description=Hermes — ${desc}
 After=network.target docker.service
-Wants=docker.service
 
 [Service]
-Type=forking
+Type=simple
 User=${user}
-WorkingDirectory=${ROOT}
-ExecStart=/bin/bash ${script}
-ExecStop=/usr/bin/pkill -f sandbox-api.js ; /usr/bin/pkill -f local-check-api.js
-Restart=on-failure
+WorkingDirectory=${wd}
+Environment=HOME=${homeDir}
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=${execStart}
+Restart=always
 RestartSec=5
-Environment=HOME=${home}
+KillMode=control-group
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
 `;
-
-  const svcPath = '/etc/systemd/system/hermes-api.service';
-  sendLine(res, `Writing ${svcPath}...`, 'info');
+    fs.writeFileSync(`/etc/systemd/system/${name}.service`, unit);
+    line(res, `Wrote ${name}.service`, 'dim');
+  }
 
   try {
-    fs.writeFileSync(svcPath, serviceContent);
-    sendLine(res, '✓ Service file written', 'ok');
+    const sandboxDir = path.join(ROOT, 'sandbox');
+    writeUnit('hermes-sandbox',  'Sandbox API (7788)', REAL_USER, `${nodeBin} ${sandboxDir}/sandbox-api.js`,       sandboxDir);
+    writeUnit('hermes-check',    'Check API (7789)',   REAL_USER, `${nodeBin} ${sandboxDir}/local-check-api.js`,   sandboxDir);
+    writeUnit('hermes-setup',    'Setup API (7790)',   'root',    `${nodeBin} ${sandboxDir}/setup-api.js`,         sandboxDir);
   } catch (e) {
-    sendError(res, `❌ Could not write service file: ${e.message}`);
-    res.end();
-    return;
+    return fail(res, `❌ Could not write service files: ${e.message}`);
   }
 
-  sendLine(res, 'Reloading systemd...', 'info');
-  await runCmd(res, 'systemctl', ['daemon-reload']);
+  await run(res, 'systemctl', ['daemon-reload']);
 
-  sendLine(res, 'Enabling service...', 'info');
-  await runCmd(res, 'systemctl', ['enable', 'hermes-api']);
+  // Kill any stale processes on those ports
+  for (const port of [7788, 7789]) {
+    try {
+      const pid = execSync(`lsof -ti :${port} 2>/dev/null`, { encoding: 'utf8' }).trim();
+      if (pid) {
+        execSync(`kill -9 ${pid} 2>/dev/null`);
+        line(res, `Freed port ${port}`, 'dim');
+      }
+    } catch (_) {}
+  }
+  await wait(1000);
 
-  sendLine(res, 'Starting service...', 'info');
-  await runCmd(res, 'systemctl', ['restart', 'hermes-api']);
+  // Start each service
+  for (const svc of ['hermes-sandbox', 'hermes-check', 'hermes-setup']) {
+    await run(res, 'systemctl', ['enable', svc]);
+    await run(res, 'systemctl', ['restart', svc]);
+  }
+  await wait(5000);
 
-  await new Promise(r => setTimeout(r, 2000));
-  await runCmd(res, 'systemctl', ['status', 'hermes-api', '--no-pager', '-l']);
+  // Verify
+  let allOk = true;
+  for (const [port, name] of [[7788, 'Sandbox API'], [7789, 'Check API'], [7790, 'Setup API']]) {
+    try {
+      execSync(`curl -sf --max-time 3 http://127.0.0.1:${port}/health >/dev/null 2>&1`);
+      line(res, `${name} (port ${port}) — ONLINE ✓`, 'ok');
+    } catch (_) {
+      line(res, `${name} (port ${port}) — not responding yet (systemd may still be starting)`, 'warn');
+      allOk = false;
+    }
+  }
 
-  sendSuccess(res, '✅ Auto-start enabled — APIs will start on every boot');
-  res.end();
+  if (allOk) return done(res, '✅ All APIs online');
+  return done(res, '✅ APIs started — may take a few seconds to respond');
 }
 
-// ── STEP 5: Git pull — update code from GitHub ───────────────────────────────
-async function gitPull(res) {
-  sseHeaders(res);
-  sendLine(res, '📦 Pulling latest code from GitHub...', 'head');
+// ── STEP 5: Enable auto-start on boot ────────────────────────────────
+async function installService(res) {
+  sse(res);
+  line(res, '⚙️  Enabling auto-start on boot...', 'head');
 
-  const code = await runCmd(res, 'git', ['pull', '--ff-only'], { cwd: ROOT });
-  if (code !== 0) {
-    sendLine(res, 'Trying git reset + pull...', 'warn');
-    await runCmd(res, 'git', ['fetch', 'origin'], { cwd: ROOT });
-    await runCmd(res, 'git', ['reset', '--hard', 'origin/main'], { cwd: ROOT });
+  const nodeBin = (() => {
+    try { return execSync('which node', { encoding: 'utf8' }).trim(); } catch (_) { return '/usr/bin/node'; }
+  })();
+  const serveBin = (() => {
+    try { return execSync('which serve', { encoding: 'utf8' }).trim(); } catch (_) { return ''; }
+  })();
+  const sandboxDir = path.join(ROOT, 'sandbox');
+  const dashDir    = path.join(ROOT, 'dashboard');
+  const userHome   = (() => {
+    try { return execSync(`eval echo ~${REAL_USER}`, { encoding: 'utf8' }).trim(); } catch (_) { return `/home/${REAL_USER}`; }
+  })();
+
+  // Install serve if missing
+  if (!serveBin) {
+    line(res, 'Installing serve package...', 'info');
+    await run(res, 'npm', ['install', '-g', 'serve', '--silent']);
+  }
+  const serveExe = (() => {
+    try { return execSync('which serve', { encoding: 'utf8' }).trim(); } catch (_) { return '/usr/local/bin/serve'; }
+  })();
+
+  function writeUnit(name, desc, user, execStart, wd) {
+    const homeDir = (() => { try { return execSync(`eval echo ~${user} 2>/dev/null || echo /root`, { encoding: 'utf8' }).trim(); } catch (_) { return '/root'; } })();
+    const unit = `[Unit]
+Description=Hermes — ${desc}
+After=network.target docker.service
+
+[Service]
+Type=simple
+User=${user}
+WorkingDirectory=${wd}
+Environment=HOME=${homeDir}
+Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+ExecStart=${execStart}
+Restart=always
+RestartSec=5
+KillMode=control-group
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+`;
+    fs.writeFileSync(`/etc/systemd/system/${name}.service`, unit);
+    line(res, `Wrote /etc/systemd/system/${name}.service`, 'dim');
   }
 
-  sendLine(res, 'Checking for new npm packages...', 'info');
-  const pkgCode = await runCmd(res, 'npm', ['install', '--prefix', `${ROOT}/dashboard`, '--silent']);
-
-  if (pkgCode === 0) {
-    sendSuccess(res, '✅ Code updated — refresh your browser to load new version');
-  } else {
-    sendLine(res, '⚠ npm install had warnings — code is still updated', 'warn');
-    sendSuccess(res, '✅ Git pull complete');
+  try {
+    writeUnit('hermes-sandbox',   'Sandbox API (7788)',  REAL_USER, `${nodeBin} ${sandboxDir}/sandbox-api.js`,     sandboxDir);
+    writeUnit('hermes-check',     'Check API (7789)',    REAL_USER, `${nodeBin} ${sandboxDir}/local-check-api.js`, sandboxDir);
+    writeUnit('hermes-setup',     'Setup API (7790)',    'root',    `${nodeBin} ${sandboxDir}/setup-api.js`,       sandboxDir);
+    writeUnit('hermes-dashboard', 'Dashboard (3000)',    REAL_USER, `${serveExe} -s ${dashDir}/build -l 3000`,    dashDir);
+  } catch (e) {
+    return fail(res, `❌ Could not write service files: ${e.message}`);
   }
-  res.end();
+
+  await run(res, 'systemctl', ['daemon-reload']);
+  await run(res, 'systemctl', ['enable', 'hermes-sandbox', 'hermes-check', 'hermes-setup', 'hermes-dashboard']);
+
+  line(res, 'All services enabled — will auto-start on every boot', 'ok');
+  return done(res, '✅ Auto-start enabled on boot');
 }
 
-// ── Router ────────────────────────────────────────────────────────────────────
+// ── STEP 6: Start Docker sandbox container ────────────────────────────
+async function startSandboxContainer(res) {
+  sse(res);
+  line(res, '🐳 Starting sandbox container...', 'head');
+
+  try {
+    execSync('docker info >/dev/null 2>&1');
+  } catch (_) {
+    return fail(res, '❌ Docker not running — click "Install Docker" first');
+  }
+
+  try {
+    execSync('docker image inspect hermes-sandbox:latest >/dev/null 2>&1');
+  } catch (_) {
+    return fail(res, '❌ Sandbox image not found — click "Build Sandbox Image" first');
+  }
+
+  // Remove any stopped container
+  try { execSync('docker rm -f hermes-sandbox-run 2>/dev/null'); } catch (_) {}
+
+  line(res, 'Starting container hermes-sandbox-run...', 'info');
+  const r = await run(res, 'docker', [
+    'run', '-d',
+    '--name', 'hermes-sandbox-run',
+    '--network', 'host',
+    '--cap-add', 'NET_ADMIN',
+    '--cap-add', 'NET_RAW',
+    '--restart', 'unless-stopped',
+    'hermes-sandbox:latest',
+  ]);
+
+  if (r !== 0) return fail(res, '❌ Container failed to start — see output above');
+
+  await wait(1000);
+  try {
+    const status = execSync("docker inspect --format='{{.State.Running}}' hermes-sandbox-run 2>/dev/null", { encoding: 'utf8' }).trim();
+    if (status === 'true') {
+      return done(res, '✅ Sandbox container running');
+    }
+  } catch (_) {}
+
+  return fail(res, '❌ Container started but is not running — check: docker logs hermes-sandbox-run');
+}
+
+// ── Router ────────────────────────────────────────────────────────────
 const server = http.createServer((req, res) => {
-  // CORS preflight
   if (req.method === 'OPTIONS') {
     res.writeHead(204, {
-      'Access-Control-Allow-Origin':  '*',
+      'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type',
     });
@@ -279,7 +384,7 @@ const server = http.createServer((req, res) => {
     return;
   }
 
-  const url = req.url.split('?')[0];
+  const url = (req.url || '/').split('?')[0];
 
   if (req.method === 'GET' && url === '/health') {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
@@ -289,22 +394,20 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST') {
     switch (url) {
-      case '/install-node':    installNode(res);    return;
-      case '/install-docker':  installDocker(res);  return;
-      case '/start-apis':      startApis(res);      return;
-      case '/install-service': installService(res); return;
-      case '/git-pull':        gitPull(res);        return;
+      case '/install-node':      return installNode(res);
+      case '/install-docker':    return installDocker(res);
+      case '/build-sandbox':     return buildSandbox(res);
+      case '/start-apis':        return startApis(res);
+      case '/install-service':   return installService(res);
+      case '/start-container':   return startSandboxContainer(res);
     }
   }
 
   res.writeHead(404, { 'Access-Control-Allow-Origin': '*' });
-  res.end('Not found');
+  res.end(JSON.stringify({ error: 'Not found' }));
 });
 
-server.listen(PORT, '127.0.0.1', () => {
-  console.log(`[setup-api] Running on port ${PORT}`);
-  console.log(`[setup-api] Endpoints: /install-node  /install-docker  /start-apis  /install-service`);
-  if (process.getuid && process.getuid() !== 0) {
-    console.warn('[setup-api] ⚠  Not running as root — install steps may fail. Use: sudo node sandbox/setup-api.js');
-  }
+server.listen(PORT, '0.0.0.0', () => {
+  console.log(`[setup-api] Listening on port ${PORT}`);
+  console.log(`[setup-api] Running as: ${process.getuid && process.getuid() === 0 ? 'root ✓' : 'non-root ⚠ (some steps may fail)'}`);
 });
