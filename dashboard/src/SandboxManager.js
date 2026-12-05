@@ -165,7 +165,9 @@ export default function SandboxManager({ onClose }) {
       }, 5000);
     } catch (e) {
       addSetup(`[!] Cannot reach Sandbox API: ${e.message}`, 'err');
-      addSetup('[!] Run Step: Start APIs first', 'warn');
+      addSetup('[!] APIs are not running yet.', 'warn');
+      addSetup('[!] Open a terminal and run:  sudo bash install.sh', 'warn');
+      addSetup('[!] Then come back and click START SANDBOX.', 'warn');
     }
   };
 

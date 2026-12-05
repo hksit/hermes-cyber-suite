@@ -483,6 +483,33 @@ fi
 done_hdr
 
 # ═══════════════════════════════════════════════════════════════════════
+hdr "STEP 8b — Auto-start Docker sandbox container"
+# ═══════════════════════════════════════════════════════════════════════
+
+if docker info &>/dev/null 2>&1; then
+  if docker image inspect hermes-sandbox:latest &>/dev/null 2>&1; then
+    # Stop any existing container first
+    docker stop hermes-sandbox-run 2>/dev/null || true
+    docker rm   hermes-sandbox-run 2>/dev/null || true
+    # Start fresh
+    if docker run -d --name hermes-sandbox-run \
+        --network host \
+        --cap-add NET_ADMIN --cap-add NET_RAW \
+        hermes-sandbox:latest >/dev/null 2>&1; then
+      ok "Sandbox container started — ready to scan"
+    else
+      warn "Sandbox container failed to start — click START SANDBOX in the dashboard"
+    fi
+  else
+    warn "Docker image not built yet — click START SANDBOX in the dashboard to build it"
+  fi
+else
+  warn "Docker not available — install Docker first"
+fi
+
+done_hdr
+
+# ═══════════════════════════════════════════════════════════════════════
 hdr "STEP 9 — Write quick-fix script for future problems"
 # ═══════════════════════════════════════════════════════════════════════
 
