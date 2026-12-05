@@ -835,7 +835,7 @@ export default function App() {
               {id:'results', label:'📊 RESULTS',       badge: scanResults.length>0?scanResults.length:null },
               {id:'ai',      label:'🧠 AI ASSISTANT', badge: aiPrompt?'●':null },
             ].map(tab=>(
-              <button key={tab.id} onClick={()=>{setWorkTab(tab.id);setActiveTool(null);}} style={{
+              <button key={tab.id} onClick={()=>{setWorkTab(tab.id); if(!activeTool) setActiveTool(null);}} style={{
                 flex:1, padding:'8px 4px', background:'transparent',
                 border:'none', borderBottom:`2px solid ${!activeTool&&workTab===tab.id?'#00cfff':'transparent'}`,
                 color: !activeTool&&workTab===tab.id?'#00cfff':'#445566',
@@ -1194,9 +1194,44 @@ export default function App() {
 
                   {/* Terminal output + command input */}
                   <div style={{flex:1,display:'flex',flexDirection:'column',overflow:'hidden'}}>
-                    <div style={{padding:'4px 10px',borderBottom:`1px solid ${BORDER}`,fontSize:9,color:'#334455',letterSpacing:2,fontFamily:'monospace',flexShrink:0,display:'flex',justifyContent:'space-between'}}>
-                      <span>TERMINAL OUTPUT</span>
-                      <button onClick={()=>setToolOutput(o=>({...o,[t.id]:[]}))} style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:8,letterSpacing:1}}>CLEAR</button>
+                    {/* Status bar — shows running state or last result summary */}
+                    <div style={{padding:'4px 10px',borderBottom:`1px solid ${BORDER}`,fontSize:9,fontFamily:'monospace',flexShrink:0,display:'flex',alignItems:'center',justifyContent:'space-between',
+                      background: toolRunning[t.id] ? '#00cfff08' : out.length>0 ? '#00ff8808' : 'transparent',
+                    }}>
+                      <div style={{display:'flex',alignItems:'center',gap:8}}>
+                        {toolRunning[t.id] ? (
+                          <>
+                            <span style={{display:'inline-block',width:7,height:7,borderRadius:'50%',background:'#00cfff',boxShadow:'0 0 6px #00cfff',animation:'pulse 1s infinite'}}/>
+                            <span style={{color:'#00cfff',letterSpacing:1}}>RUNNING…</span>
+                          </>
+                        ) : out.length>0 ? (
+                          <>
+                            <span style={{display:'inline-block',width:7,height:7,borderRadius:'50%',background:'#00ff88'}}/>
+                            <span style={{color:'#00ff8899',letterSpacing:1}}>DONE — {out.filter(l=>l&&l.startsWith('[+')).length} findings · {out.filter(l=>l&&l.startsWith('[!')).length} warnings</span>
+                          </>
+                        ) : (
+                          <span style={{color:'#334455',letterSpacing:2}}>TERMINAL OUTPUT</span>
+                        )}
+                      </div>
+                      <div style={{display:'flex',gap:6,alignItems:'center'}}>
+                        {!toolRunning[t.id] && out.length>0 && (
+                          <>
+                            <button onClick={()=>{
+                              const result = scanResults.find(r=>r.target===toolTarget&&r.tool===t.name);
+                              if(!result) return;
+                              const finding={id:Date.now(),title:`${t.name} — ${toolTarget}`,severity:out.some(l=>l&&(l.includes('CRITICAL')||l.includes('KEY FOUND')||l.includes('SESSION OPENED')))?'CRITICAL':out.some(l=>l&&l.startsWith('[!]'))?'HIGH':'MEDIUM',description:`${t.name} scan on ${toolTarget}`,evidence:out.filter(l=>l&&(l.startsWith('[+')||l.startsWith('[!'))).join('\n'),recommendation:'Review and patch identified vulnerabilities.'};
+                              setReportFindings(f=>[...f,finding]);
+                              setShowReport(true);
+                              showToast('📋 Added to report!','#b39ddb');
+                            }} style={{background:'#0a0518',border:'1px solid #7c4dff44',color:'#b39ddb',padding:'2px 8px',borderRadius:3,cursor:'pointer',fontSize:8,fontFamily:'monospace'}}>📋 REPORT</button>
+                            <button onClick={()=>{
+                              const prompt=`I ran a ${t.name} scan on "${toolTarget}".\n\nResults:\n${out.join('\n')}\n\nAnalyse: 1) vulnerabilities found 2) severity/risk 3) recommended next steps`;
+                              setAiPrompt(prompt);setWorkTab('ai');setActiveTool(null);
+                            }} style={{background:'#001a0a',border:'1px solid #00ff8855',color:'#00ff88',padding:'2px 8px',borderRadius:3,cursor:'pointer',fontSize:8,fontFamily:'monospace'}}>🧠 AI ANALYSE</button>
+                          </>
+                        )}
+                        <button onClick={()=>setToolOutput(o=>({...o,[t.id]:[]}))} style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:8,letterSpacing:1}}>CLEAR</button>
+                      </div>
                     </div>
                     <div style={{flex:1,overflowY:'auto',padding:10,fontFamily:'monospace',fontSize:10,lineHeight:1.9,background:'#030508'}}>
                       {out.length===0 ? (
@@ -1208,10 +1243,10 @@ export default function App() {
                         </div>
                       ) : out.map((line,i)=>(
                         <div key={i} style={{color:
-                          line.startsWith('[+]')?'#00ff88':
-                          line.startsWith('[!]')?'#ff8800':
-                          line.startsWith('[*]')?'#00cfff':
-                          line.startsWith('[-]')?'#ff4466':
+                          line&&line.startsWith('[+]')?'#00ff88':
+                          line&&line.startsWith('[!]')?'#ff8800':
+                          line&&line.startsWith('[*]')?'#00cfff':
+                          line&&line.startsWith('[-]')?'#ff4466':
                           '#445566'
                         }}>{line}</div>
                       ))}
@@ -1775,6 +1810,7 @@ export default function App() {
         @keyframes spin { from{transform:rotate(0deg)} to{transform:rotate(360deg)} }
         @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0} }
         @keyframes slideIn { from{transform:translateY(20px);opacity:0} to{transform:translateY(0);opacity:1} }
+        @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
       `}</style>
     </div>
   );
