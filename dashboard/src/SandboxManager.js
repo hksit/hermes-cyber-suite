@@ -250,13 +250,33 @@ export default function SandboxManager({ onClose }) {
               })}
             </div>
 
-            {/* Setup instructions */}
-            <div style={{ borderTop: `1px solid ${BORDER}`, padding: '10px 14px', background: BG3 }}>
-              <div style={{ fontSize: 9, color: '#334455', fontFamily: 'monospace' }}>
-                SETUP: Run <span style={{ color: '#00cfff' }}>node sandbox/sandbox-api.js</span> in a terminal first, then click START SANDBOX
-                &nbsp;·&nbsp; Requires <span style={{ color: '#00cfff' }}>Docker Desktop</span> (Windows/Mac) or <span style={{ color: '#00cfff' }}>Docker Engine</span> (Linux)
+            {/* Setup instructions — prominent when offline */}
+            {status?.status === 'api_offline' ? (
+              <div style={{ borderTop: `2px solid #ff446666`, padding: '12px 16px', background: '#1a0005' }}>
+                <div style={{ fontSize: 11, color: '#ff7788', fontFamily: 'monospace', fontWeight: 700, marginBottom: 6 }}>
+                  ⚠ API OFFLINE — Node server not running on this machine
+                </div>
+                <div style={{ fontSize: 10, color: '#ff4466', fontFamily: 'monospace', marginBottom: 8 }}>
+                  Open a terminal on your Kali machine and run ONE of these:
+                </div>
+                <div style={{ background: '#000', borderRadius: 4, padding: '8px 12px', fontSize: 10, fontFamily: 'monospace', color: '#00ff88', lineHeight: 2, marginBottom: 6 }}>
+                  <div style={{ color: '#445566' }}># EASY — starts BOTH APIs at once (recommended)</div>
+                  <div>./start-apis.sh</div>
+                  <div style={{ color: '#445566', marginTop: 4 }}># OR start just the sandbox API</div>
+                  <div>node sandbox/sandbox-api.js</div>
+                </div>
+                <div style={{ fontSize: 9, color: '#445566', fontFamily: 'monospace' }}>
+                  Also requires Docker Desktop (Windows/Mac) or <span style={{ color: '#00cfff' }}>sudo apt install docker.io</span> (Linux)
+                </div>
               </div>
-            </div>
+            ) : (
+              <div style={{ borderTop: `1px solid ${BORDER}`, padding: '8px 14px', background: BG3 }}>
+                <div style={{ fontSize: 9, color: '#334455', fontFamily: 'monospace' }}>
+                  SETUP: Run <span style={{ color: '#00cfff' }}>./start-apis.sh</span> in a terminal on this machine to start both APIs
+                  &nbsp;·&nbsp; Requires Docker Desktop (Windows/Mac) or Docker Engine (Linux)
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

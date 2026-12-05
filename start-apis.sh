@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# ─────────────────────────────────────────────────────────────
+# Hermes Cyber Suite — Start both local APIs
+#
+# Run this ONCE on your Kali machine before opening the dashboard.
+# Keep this terminal open while using Hermes.
+#
+# Usage:
+#   chmod +x start-apis.sh
+#   ./start-apis.sh
+# ─────────────────────────────────────────────────────────────
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+GREEN='\033[0;32m'
+CYAN='\033[0;36m'
+ORANGE='\033[0;33m'
+RED='\033[0;31m'
+NC='\033[0m'
+
+echo ""
+echo -e "${CYAN}╔══════════════════════════════════════════════════╗${NC}"
+echo -e "${CYAN}║      HERMES CYBER SUITE — API STARTUP            ║${NC}"
+echo -e "${CYAN}╚══════════════════════════════════════════════════╝${NC}"
+echo ""
+
+# ── Check Node.js ────────────────────────────────────────────
+if ! command -v node &>/dev/null; then
+  echo -e "${RED}[✗] Node.js not found. Install it:${NC}"
+  echo "    sudo apt update && sudo apt install -y nodejs npm"
+  exit 1
+fi
+echo -e "${GREEN}[✓] Node.js: $(node --version)${NC}"
+
+# ── Check Docker ─────────────────────────────────────────────
+if command -v docker &>/dev/null; then
+  echo -e "${GREEN}[✓] Docker: $(docker --version | cut -d' ' -f3 | tr -d ',')${NC}"
+else
+  echo -e "${ORANGE}[!] Docker not found — Sandbox tab will be unavailable${NC}"
+  echo "    Install: sudo apt install -y docker.io && sudo systemctl start docker"
+fi
+
+# ── Kill any old instances ───────────────────────────────────
+echo ""
+echo -e "${CYAN}[*] Stopping any old API processes...${NC}"
+pkill -f "sandbox-api.js" 2>/dev/null && echo "    Stopped old sandbox-api" || true
+pkill -f "local-check-api.js" 2>/dev/null && echo "    Stopped old local-check-api" || true
+sleep 1
+
+# ── Start Sandbox API (port 7788) ────────────────────────────
+echo ""
+echo -e "${CYAN}[*] Starting Sandbox API on port 7788...${NC}"
+node "${SCRIPT_DIR}/sandbox/sandbox-api.js" &
+SANDBOX_PID=$!
+sleep 1
+
+if kill -0 $SANDBOX_PID 2>/dev/null; then
+  echo -e "${GREEN}[✓] Sandbox API started (PID $SANDBOX_PID)${NC}"
+else
+  echo -e "${RED}[✗] Sandbox API failed to start${NC}"
+fi
+
+# ── Start Local Check API (port 7789) ────────────────────────
+echo -e "${CYAN}[*] Starting Local Check API on port 7789...${NC}"
+node "${SCRIPT_DIR}/sandbox/local-check-api.js" &
+CHECK_PID=$!
+sleep 1
+
+if kill -0 $CHECK_PID 2>/dev/null; then
+  echo -e "${GREEN}[✓] Local Check API started (PID $CHECK_PID)${NC}"
+else
+  echo -e "${RED}[✗] Local Check API failed to start${NC}"
+fi
+
+# ── Summary ──────────────────────────────────────────────────
+echo ""
+echo -e "${CYAN}╔══════════════════════════════════════════════════╗${NC}"
+echo -e "${CYAN}║  APIs RUNNING — open your Hermes dashboard now   ║${NC}"
+echo -e "${CYAN}╠══════════════════════════════════════════════════╣${NC}"
+echo -e "${CYAN}║${NC}  🐳 Sandbox API  →  http://127.0.0.1:7788       ${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}  🔍 Check API    →  http://127.0.0.1:7789       ${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}                                                  ${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}  ${ORANGE}Keep this terminal open while using Hermes${NC}     ${CYAN}║${NC}"
+echo -e "${CYAN}║${NC}  Press Ctrl+C to stop both APIs                  ${CYAN}║${NC}"
+echo -e "${CYAN}╚══════════════════════════════════════════════════╝${NC}"
+echo ""
+
+# ── Wait and handle Ctrl+C ───────────────────────────────────
+trap "echo ''; echo -e '${ORANGE}[*] Stopping APIs...${NC}'; kill $SANDBOX_PID $CHECK_PID 2>/dev/null; echo -e '${GREEN}[✓] Done${NC}'; exit 0" INT TERM
+
+wait $SANDBOX_PID $CHECK_PID
