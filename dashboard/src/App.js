@@ -479,6 +479,75 @@ export default function App() {
   const [showE8, setShowE8] = useState(false);
   const [showRiskMatrix, setShowRiskMatrix] = useState(false);
   const [e8VerifyOpen, setE8VerifyOpen] = useState({});
+  const [e8RunOutput, setE8RunOutput] = useState({}); // { checkId: { lines:[], running:bool } }
+
+  // Map each E8 control to its local-check-api check IDs
+  const E8_CHECK_MAP = {
+    patch_app:    ['patch_app_pending','patch_app_recent','patch_app_kernel'],
+    patch_os:     ['patch_os_version','patch_os_kernel','patch_os_uptime','patch_os_security_updates'],
+    mfa:          ['mfa_pam','mfa_ssh_config','mfa_ssh_config_file'],
+    restrict_adm: ['admin_sudoers','admin_sudo_group','admin_recent_root','admin_auth_log'],
+    app_control:  ['appcontrol_apparmor','appcontrol_selinux','appcontrol_suid'],
+    macro:        ['macro_libreoffice','macro_ms_office_running'],
+    user_app_hard:['hard_firefox_policy','hard_chrome_policy','hard_flash','hard_java'],
+    backups:      ['backup_cron','backup_mounts','backup_recent_files','backup_systemd_timer'],
+  };
+
+  // Check labels matching sandbox/local-check-api.js E8_CHECKS keys
+  const E8_CHECK_LABELS = {
+    patch_app_pending:'Pending app updates', patch_app_recent:'Recently installed packages',
+    patch_app_kernel:'Installed kernels', patch_os_version:'OS version',
+    patch_os_kernel:'Running kernel', patch_os_uptime:'Last reboot',
+    patch_os_security_updates:'Security updates pending', mfa_pam:'MFA PAM modules',
+    mfa_ssh_config:'SSH auth methods', mfa_ssh_config_file:'sshd_config AuthMethods',
+    admin_sudoers:'Sudoers', admin_sudo_group:'Sudo group members',
+    admin_recent_root:'Recent root logins', admin_auth_log:'Recent sudo usage',
+    appcontrol_apparmor:'AppArmor status', appcontrol_selinux:'SELinux status',
+    appcontrol_suid:'SUID binaries', macro_libreoffice:'LibreOffice macro security',
+    macro_ms_office_running:'MS Office processes', hard_firefox_policy:'Firefox policy',
+    hard_chrome_policy:'Chrome policy', hard_flash:'Flash plugin check',
+    hard_java:'Java browser plugins', backup_cron:'Cron backup jobs',
+    backup_mounts:'Backup mounts', backup_recent_files:'Recent backup files',
+    backup_systemd_timer:'Backup systemd timers',
+  };
+
+  const runLocalCheck = (checkId) => {
+    setE8RunOutput(o => ({ ...o, [checkId]: { lines: ['[*] Connecting to local check API...'], running: true } }));
+    const es = new EventSource(`http://127.0.0.1:7789/run`);
+    // EventSource is GET-only — use fetch + SSE via ReadableStream
+    fetch('http://127.0.0.1:7789/run', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ check: checkId }),
+    }).then(res => {
+      if (!res.ok) throw new Error(`API error ${res.status}`);
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = '';
+      const pump = () => reader.read().then(({ done, value }) => {
+        if (done) {
+          setE8RunOutput(o => ({ ...o, [checkId]: { ...o[checkId], running: false } }));
+          return;
+        }
+        buf += decoder.decode(value, { stream: true });
+        const parts = buf.split('\n\n');
+        buf = parts.pop();
+        parts.forEach(part => {
+          const dataLine = part.split('\n').find(l => l.startsWith('data: '));
+          if (dataLine) {
+            try {
+              const { line } = JSON.parse(dataLine.slice(6));
+              setE8RunOutput(o => ({ ...o, [checkId]: { ...o[checkId], lines: [...(o[checkId]?.lines||[]), line] } }));
+            } catch(e) {}
+          }
+        });
+        pump();
+      });
+      pump();
+    }).catch(err => {
+      setE8RunOutput(o => ({ ...o, [checkId]: { lines: ['[!] Cannot reach local-check-api on port 7789', '[!] Start it with: node sandbox/local-check-api.js', `[!] Error: ${err.message}`], running: false } }));
+    });
+  };
 
   // ── Job Queue ─────────────────────────────────────────────
   const JOB_STATUS = { QUEUED:'QUEUED', RUNNING:'RUNNING', DONE:'DONE', FAILED:'FAILED' };
@@ -2045,9 +2114,44 @@ export default function App() {
                       </button>
                       {vOpen && vData && (
                         <div style={{marginTop:6,background:'#000d04',border:'1px solid #00ff8822',borderRadius:4,padding:10}}>
-                          <div style={{fontSize:9,color:'#00ff8899',marginBottom:8,lineHeight:1.6}}>✓ Level 3 means: <span style={{color:'#00cc66'}}>{vData.what}</span></div>
+                          <div style={{fontSize:9,color:'#00ff8899',marginBottom:10,lineHeight:1.6}}>✓ Level 3 means: <span style={{color:'#00cc66'}}>{vData.what}</span></div>
+
+                          {/* ── LIVE RUN CHECKS ─────────────────────────── */}
+                          <div style={{fontSize:8,color:'#00ff88',letterSpacing:2,marginBottom:6}}>▶ RUN ON THIS SYSTEM (via local-check-api port 7789)</div>
+                          <div style={{display:'flex',flexDirection:'column',gap:5,marginBottom:10}}>
+                            {(E8_CHECK_MAP[e.id]||[]).map(checkId=>{
+                              const out = e8RunOutput[checkId];
+                              const running = out?.running;
+                              return (
+                                <div key={checkId} style={{background:'#000',border:'1px solid #001a08',borderRadius:4,overflow:'hidden'}}>
+                                  <div style={{display:'flex',alignItems:'center',gap:6,padding:'4px 8px',borderBottom:out?'1px solid #001a08':'none'}}>
+                                    <button onClick={()=>runLocalCheck(checkId)} disabled={running}
+                                      style={{background:running?'#001a08':'#002a10',border:'1px solid #00ff8833',color:running?'#334455':'#00ff88',padding:'2px 10px',borderRadius:3,cursor:running?'default':'pointer',fontSize:9,fontFamily:'monospace',minWidth:36}}>
+                                      {running?'⏳':'▶'}
+                                    </button>
+                                    <span style={{fontSize:9,color:'#445566',fontFamily:'monospace',flex:1}}>{E8_CHECK_LABELS[checkId]||checkId}</span>
+                                    {out && !running && (
+                                      <button onClick={()=>setE8RunOutput(o=>({...o,[checkId]:null}))}
+                                        style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:9}}>✕</button>
+                                    )}
+                                  </div>
+                                  {out && (
+                                    <div style={{maxHeight:140,overflowY:'auto',padding:'6px 10px',fontFamily:'monospace',fontSize:9,lineHeight:1.7}}>
+                                      {out.lines.map((l,i)=>(
+                                        <div key={i} style={{color:l.startsWith('[+]')?'#00ff88':l.startsWith('[!]')?'#ff5252':l.startsWith('[*]')?'#00cfff':l==='---'?'#1a2840':'#aabbcc'}}>
+                                          {l==='---'?'─'.repeat(40):l}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+
+                          {/* ── REFERENCE COMMANDS (copy) ────────────────── */}
                           {vData.windows && (<>
-                            <div style={{fontSize:8,color:'#4fc3f7',letterSpacing:1,marginBottom:4}}>🪟 WINDOWS COMMANDS</div>
+                            <div style={{fontSize:8,color:'#4fc3f7',letterSpacing:1,marginBottom:4}}>🪟 WINDOWS COMMANDS (click to copy)</div>
                             <div style={{background:'#000',borderRadius:4,padding:8,marginBottom:8}}>
                               {vData.windows.map((cmd,i)=>(
                                 <div key={i} style={{fontFamily:'monospace',fontSize:9,color:cmd.startsWith('#')?'#334455':'#00ff88',lineHeight:1.8,cursor:'pointer',userSelect:'all'}}
@@ -2058,7 +2162,7 @@ export default function App() {
                             </div>
                           </>)}
                           {vData.linux && (<>
-                            <div style={{fontSize:8,color:'#ff8800',letterSpacing:1,marginBottom:4}}>🐧 LINUX / KALI COMMANDS</div>
+                            <div style={{fontSize:8,color:'#ff8800',letterSpacing:1,marginBottom:4}}>🐧 LINUX / KALI COMMANDS (click to copy)</div>
                             <div style={{background:'#000',borderRadius:4,padding:8,marginBottom:8}}>
                               {vData.linux.map((cmd,i)=>(
                                 <div key={i} style={{fontFamily:'monospace',fontSize:9,color:cmd.startsWith('#')?'#334455':'#ffaa00',lineHeight:1.8,cursor:'pointer',userSelect:'all'}}
