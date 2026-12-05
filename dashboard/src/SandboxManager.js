@@ -255,14 +255,17 @@ export default function SandboxManager({ onClose }) {
       }
     };
     const fallbackCopy = () => {
-      // Select the input text so user can Ctrl+C
-      if (inputRef.current) {
-        inputRef.current.select();
-        inputRef.current.setSelectionRange(0, 99999);
-        try { document.execCommand('copy'); } catch(e) {}
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
-      }
+      // textarea trick — works on plain http://
+      const ta = document.createElement('textarea');
+      ta.value = cmd;
+      ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      try { document.execCommand('copy'); } catch(e) {}
+      document.body.removeChild(ta);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     };
     return (
       <div style={{ marginBottom:8 }}>
