@@ -25,7 +25,8 @@ const CORS = {
 
 // ── Allowed commands whitelist ───────────────────────────────
 // NEVER allow arbitrary shell execution — only whitelisted tools
-const ALLOWED_TOOLS = ['nmap', 'subfinder', 'whatweb', 'nikto', 'masscan', 'dnsrecon', 'amass', 'ncat', 'curl'];
+// Alpine-based image uses dig instead of dnsrecon, no masscan/amass (too heavy)
+const ALLOWED_TOOLS = ['nmap', 'subfinder', 'whatweb', 'nikto', 'ncat', 'curl', 'wget', 'dig', 'host', 'ping'];
 
 function isSafeCommand(cmd) {
   if (!cmd || typeof cmd !== 'string') return false;
@@ -53,13 +54,25 @@ function getSandboxStatus(cb) {
 
 // ── Start sandbox container ──────────────────────────────────
 function startSandbox(cb) {
-  // Try to start existing container first
+  const sandboxDir = __dirname;
+  const IMAGE = 'hermes-sandbox:latest';
+  // Try to start existing stopped container first
   exec(`docker start ${CONTAINER_NAME} 2>/dev/null`, (err) => {
-    if (!err) { setTimeout(()=>cb(null), 2000); return; }
-    // Build and start fresh
-    const sandboxDir = __dirname;
-    exec(`docker-compose -f "${sandboxDir}/docker-compose.yml" up -d 2>&1`, (err2, stdout2, stderr2) => {
-      cb(err2 ? (stderr2 || err2.message) : null);
+    if (!err) { setTimeout(() => cb(null), 2000); return; }
+    // Container doesn't exist — build image then run
+    exec(`docker image inspect ${IMAGE} 2>/dev/null`, (imgErr) => {
+      const run = () => {
+        exec(
+          `docker run -d --name ${CONTAINER_NAME} --network none --memory 512m --cpus 1 ${IMAGE}`,
+          (runErr, _out, runStderr) => cb(runErr ? (runStderr || runErr.message) : null)
+        );
+      };
+      if (!imgErr) { run(); return; }
+      // Need to build — this is the first time
+      exec(`docker build -t ${IMAGE} "${sandboxDir}" 2>&1`, { timeout: 600000 }, (buildErr, buildOut) => {
+        if (buildErr) { cb(`Build failed: ${buildOut}`); return; }
+        run();
+      });
     });
   });
 }

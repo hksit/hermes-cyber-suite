@@ -27,7 +27,7 @@ const QUICK_SCANS = [
   { label: '🌐 Subfinder',         cmd: t => `subfinder -d ${t}`,           tag: 'RECON' },
   { label: '🕵️  WhatWeb',          cmd: t => `whatweb ${t}`,                tag: 'WEB'   },
   { label: '🔥 Nikto Web Scan',    cmd: t => `nikto -h ${t}`,               tag: 'WEB'   },
-  { label: '📡 DNS Recon',         cmd: t => `dnsrecon -d ${t}`,            tag: 'RECON' },
+  { label: '📡 DNS Lookup',        cmd: t => `dig ${t} ANY +short`,         tag: 'DNS'   },
 ];
 
 // ── Port health check ─────────────────────────────────────────────────────────
