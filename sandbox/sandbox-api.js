@@ -15,6 +15,32 @@ const PORT = 7788;
 const CONTAINER_NAME = 'hermes-sandbox';
 const MAX_RUNTIME_MS = 5 * 60 * 1000; // 5 minutes max per scan
 
+// ── Docker command prefix — use sudo if user not in docker group ─
+function dockerCmd(args) {
+  // Try plain docker first; if running as non-root without docker group, prefix with sudo
+  const { execSync } = require('child_process');
+  try {
+    execSync('docker info >/dev/null 2>&1', { stdio: 'pipe' });
+    return ['docker', ...args]; // docker works without sudo
+  } catch {
+    return ['sudo', 'docker', ...args]; // fall back to sudo docker
+  }
+}
+
+// Cache the docker prefix after first check (avoid repeated execSync calls)
+let _dockerPrefix = null;
+function getDockerPrefix() {
+  if (_dockerPrefix) return _dockerPrefix;
+  const { execSync } = require('child_process');
+  try {
+    execSync('docker info >/dev/null 2>&1', { stdio: 'pipe' });
+    _dockerPrefix = 'docker';
+  } catch {
+    _dockerPrefix = 'sudo docker';
+  }
+  return _dockerPrefix;
+}
+
 // CORS headers — only allow localhost dashboard
 const CORS = {
   'Access-Control-Allow-Origin': 'http://localhost:3000',
@@ -42,7 +68,8 @@ function isSafeCommand(cmd) {
 
 // ── Check sandbox container status ──────────────────────────
 function getSandboxStatus(cb) {
-  exec(`docker inspect -f '{{.State.Status}}' ${CONTAINER_NAME} 2>/dev/null`, (err, stdout) => {
+  const d = getDockerPrefix();
+  exec(`${d} inspect -f '{{.State.Status}}' ${CONTAINER_NAME} 2>/dev/null`, (err, stdout) => {
     if (err || !stdout.trim()) {
       cb({ status: 'not_running', available: false });
     } else {
@@ -56,20 +83,23 @@ function getSandboxStatus(cb) {
 function startSandbox(cb) {
   const sandboxDir = __dirname;
   const IMAGE = 'hermes-sandbox:latest';
+  const d = getDockerPrefix();
+  // Reset docker prefix cache so it re-checks (group may have changed)
+  _dockerPrefix = null;
   // Try to start existing stopped container first
-  exec(`docker start ${CONTAINER_NAME} 2>/dev/null`, (err) => {
+  exec(`${d} start ${CONTAINER_NAME} 2>/dev/null`, (err) => {
     if (!err) { setTimeout(() => cb(null), 2000); return; }
     // Container doesn't exist — build image then run
-    exec(`docker image inspect ${IMAGE} 2>/dev/null`, (imgErr) => {
+    exec(`${d} image inspect ${IMAGE} 2>/dev/null`, (imgErr) => {
       const run = () => {
         exec(
-          `docker run -d --name ${CONTAINER_NAME} --network none --memory 512m --cpus 1 ${IMAGE}`,
+          `${d} run -d --name ${CONTAINER_NAME} --network none --memory 512m --cpus 1 ${IMAGE}`,
           (runErr, _out, runStderr) => cb(runErr ? (runStderr || runErr.message) : null)
         );
       };
       if (!imgErr) { run(); return; }
       // Need to build — this is the first time
-      exec(`docker build -t ${IMAGE} "${sandboxDir}" 2>&1`, { timeout: 600000 }, (buildErr, buildOut) => {
+      exec(`${d} build -t ${IMAGE} "${sandboxDir}" 2>&1`, { timeout: 600000 }, (buildErr, buildOut) => {
         if (buildErr) { cb(`Build failed: ${buildOut}`); return; }
         run();
       });
@@ -84,8 +114,10 @@ function runInSandbox(cmd, onLine, onDone) {
     return;
   }
 
-  const args = ['exec', '-u', 'sandboxuser', CONTAINER_NAME, 'sh', '-c', cmd];
-  const proc = spawn('docker', args);
+  const d = getDockerPrefix();
+  const baseArgs = d === 'sudo docker' ? ['sudo', 'docker'] : ['docker'];
+  const args = [...baseArgs.slice(1), 'exec', '-u', 'sandboxuser', CONTAINER_NAME, 'sh', '-c', cmd];
+  const proc = spawn(baseArgs[0], args);
   const lines = [];
   let killed = false;
 
@@ -200,7 +232,7 @@ const server = http.createServer((req, res) => {
 
   // POST /stop — stop the sandbox container
   if (req.method === 'POST' && url.pathname === '/stop') {
-    exec(`docker stop ${CONTAINER_NAME}`, (err) => {
+    exec(`${getDockerPrefix()} stop ${CONTAINER_NAME}`, (err) => {
       res.writeHead(200, CORS);
       res.end(JSON.stringify({ stopped: !err }));
     });

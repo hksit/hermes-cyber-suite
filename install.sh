@@ -55,13 +55,29 @@ fi
 
 run "Starting Docker service..."
 systemctl enable docker --now 2>/dev/null || true
-ok "Docker service running"
+sleep 2
+if systemctl is-active --quiet docker; then
+  ok "Docker service running"
+else
+  err "Docker service failed to start"
+  echo -e "    Try: ${C}sudo systemctl start docker${N}"
+fi
 
 # Add user to docker group (run without sudo)
 if ! groups "$REAL_USER" | grep -q docker; then
   run "Adding $REAL_USER to docker group..."
   usermod -aG docker "$REAL_USER"
-  ok "Added — no sudo needed for docker commands"
+  ok "Added $REAL_USER to docker group"
+  echo -e "    ${O}[!] Log out and back in (or run: newgrp docker) for group to take effect${N}"
+else
+  ok "$REAL_USER already in docker group"
+fi
+
+# Test that Docker actually works for the user
+if su -s /bin/bash -c 'docker info >/dev/null 2>&1' "$REAL_USER" 2>/dev/null; then
+  ok "Docker works correctly for $REAL_USER"
+else
+  echo -e "${O}[!] Docker group not active yet — the APIs will use 'sudo docker' as fallback${N}"
 fi
 
 # ── 3. Make scripts executable ───────────────────────────────
@@ -69,77 +85,125 @@ hdr "Permissions"
 chmod +x "$SCRIPT_DIR/start-apis.sh"
 ok "start-apis.sh is executable"
 
-# ── 4. sudoers — allow node to run without password prompt ───
-hdr "Sudoers (no-password for node)"
+# ── 4. sudoers — allow node + docker without password ────────
+hdr "Sudoers (no-password for node + docker)"
 NODE_BIN="$(which node)"
-SUDOERS_LINE="${REAL_USER} ALL=(ALL) NOPASSWD: ${NODE_BIN}"
+DOCKER_BIN="$(which docker)"
 SUDOERS_FILE="/etc/sudoers.d/hermes-node"
 
-echo "$SUDOERS_LINE" > "$SUDOERS_FILE"
+cat > "$SUDOERS_FILE" << SUDOERS
+# Hermes Cyber Suite — passwordless sudo for node and docker
+${REAL_USER} ALL=(ALL) NOPASSWD: ${NODE_BIN}
+${REAL_USER} ALL=(ALL) NOPASSWD: ${DOCKER_BIN}
+SUDOERS
 chmod 440 "$SUDOERS_FILE"
 ok "sudoers rule written → $SUDOERS_FILE"
-ok "setup-api.js can now start without password prompt"
+ok "node and docker can now run without sudo password"
 
-# ── 5. systemd service (two units: APIs + setup-api as root) ─
+# ── 5. systemd services (3 separate units — one process each) ─
 hdr "Auto-start services"
 
-# Unit 1: sandbox-api + local-check-api (runs as real user)
-cat > /etc/systemd/system/hermes-api.service << EOF
+# Unit 1: sandbox-api (port 7788) — one Node process per unit
+cat > /etc/systemd/system/hermes-sandbox.service << EOF
 [Unit]
-Description=Hermes Cyber Suite — Sandbox & Check APIs
+Description=Hermes — Sandbox API (port 7788)
 After=network.target docker.service
 Wants=docker.service
 
 [Service]
-Type=simple
+Type=exec
 User=$REAL_USER
 WorkingDirectory=$SCRIPT_DIR
-ExecStartPre=/bin/bash -c 'pkill -f sandbox-api.js || true; pkill -f local-check-api.js || true; sleep 1'
-ExecStart=/bin/bash -c 'node $SCRIPT_DIR/sandbox/sandbox-api.js & node $SCRIPT_DIR/sandbox/local-check-api.js & wait'
-ExecStop=/bin/bash -c 'pkill -f sandbox-api.js || true; pkill -f local-check-api.js || true'
+Environment=HOME=/home/$REAL_USER
+ExecStartPre=/bin/bash -c 'pkill -f sandbox-api.js 2>/dev/null; sleep 1; true'
+ExecStart=$NODE_BIN $SCRIPT_DIR/sandbox/sandbox-api.js
 Restart=on-failure
 RestartSec=5
+KillMode=process
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
-# Unit 2: setup-api (runs as root — needs it for apt/systemctl)
-cat > /etc/systemd/system/hermes-setup.service << EOF
+# Unit 2: local-check-api (port 7789)
+cat > /etc/systemd/system/hermes-check.service << EOF
 [Unit]
-Description=Hermes Cyber Suite — Setup API (port 7790)
+Description=Hermes — Check API (port 7789)
 After=network.target
 
 [Service]
-Type=simple
-User=root
+Type=exec
+User=$REAL_USER
 WorkingDirectory=$SCRIPT_DIR
-ExecStartPre=/bin/bash -c 'pkill -f setup-api.js || true; sleep 1'
-ExecStart=$NODE_BIN $SCRIPT_DIR/sandbox/setup-api.js
-ExecStop=/bin/bash -c 'pkill -f setup-api.js || true'
+Environment=HOME=/home/$REAL_USER
+ExecStartPre=/bin/bash -c 'pkill -f local-check-api.js 2>/dev/null; sleep 1; true'
+ExecStart=$NODE_BIN $SCRIPT_DIR/sandbox/local-check-api.js
 Restart=on-failure
 RestartSec=5
+KillMode=process
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
 EOF
 
+# Unit 3: setup-api (port 7790) — runs as root for apt/systemctl
+cat > /etc/systemd/system/hermes-setup.service << EOF
+[Unit]
+Description=Hermes — Setup API (port 7790)
+After=network.target
+
+[Service]
+Type=exec
+User=root
+WorkingDirectory=$SCRIPT_DIR
+ExecStartPre=/bin/bash -c 'pkill -f setup-api.js 2>/dev/null; sleep 1; true'
+ExecStart=$NODE_BIN $SCRIPT_DIR/sandbox/setup-api.js
+Restart=on-failure
+RestartSec=5
+KillMode=process
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+# Remove old combined unit if it exists
+systemctl stop hermes-api 2>/dev/null || true
+systemctl disable hermes-api 2>/dev/null || true
+rm -f /etc/systemd/system/hermes-api.service
+
 systemctl daemon-reload
-systemctl enable hermes-api hermes-setup
-systemctl restart hermes-api hermes-setup
+systemctl enable hermes-sandbox hermes-check hermes-setup
+systemctl restart hermes-sandbox hermes-check hermes-setup
 
-sleep 3
+sleep 4
 
-if systemctl is-active --quiet hermes-api; then
-  ok "hermes-api service RUNNING (ports 7788 + 7789)"
+SERVICES_OK=0
+for SVC_INFO in "hermes-sandbox:7788:Sandbox API" "hermes-check:7789:Check API" "hermes-setup:7790:Setup API"; do
+  SVC="${SVC_INFO%%:*}"; REST="${SVC_INFO#*:}"; PORT="${REST%%:*}"; NAME="${REST#*:}"
+  if systemctl is-active --quiet "$SVC"; then
+    ok "$SVC RUNNING → port $PORT"
+    SERVICES_OK=$((SERVICES_OK+1))
+  else
+    echo -e "${O}[!] $SVC not running — checking logs...${N}"
+    journalctl -u "$SVC" -n 5 --no-pager 2>/dev/null | tail -5 || true
+    err "$SVC failed"
+  fi
+done
+
+echo ""
+if [ "$SERVICES_OK" -eq 3 ]; then
+  ok "All 3 API services running!"
 else
-  err "hermes-api failed — check: journalctl -u hermes-api -n 20"
-fi
-
-if systemctl is-active --quiet hermes-setup; then
-  ok "hermes-setup service RUNNING (port 7790)"
-else
-  err "hermes-setup failed — check: journalctl -u hermes-setup -n 20"
+  echo -e "${O}[!] $SERVICES_OK/3 services running. The others can be started manually:${N}"
+  echo -e "    ${C}sudo node $SCRIPT_DIR/sandbox/sandbox-api.js &${N}"
+  echo -e "    ${C}sudo node $SCRIPT_DIR/sandbox/local-check-api.js &${N}"
+  echo -e "    ${C}sudo node $SCRIPT_DIR/sandbox/setup-api.js &${N}"
 fi
 
 # ── 6. Verify all APIs are reachable ─────────────────────────
