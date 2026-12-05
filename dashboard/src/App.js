@@ -190,10 +190,10 @@ export default function App() {
   const [wireshark, setWireshark] = useState(false);
   const [showReport, setShowReport] = useState(false);
   const [reportFindings, setReportFindings] = useState([
-    { title: 'Example: Open Port 22 (SSH)', severity: 'LOW', tool: 'Nmap', target: 'localhost', description: 'SSH port is open and accessible. Ensure key-based authentication is enforced.', recommendation: 'Disable password authentication. Use SSH keys only. Restrict access via firewall.', mitre: 'T1021.004 — Remote Services: SSH' },
+    { title: 'Example: Open Port 22 (SSH)', severity: 'LOW', status:'Open', tool: 'Nmap', target: 'localhost', description: 'SSH port is open and accessible. Ensure key-based authentication is enforced.', recommendation: 'Disable password authentication. Use SSH keys only. Restrict access via firewall.', mitre: 'T1021.004 — Remote Services: SSH', impact:2, likelihood:2 },
   ]);
   const [engagementDetails, setEngagementDetails] = useState({ target: 'localhost', client: 'Internal', startDate: new Date().toISOString().split('T')[0], endDate: new Date().toISOString().split('T')[0], scope: 'localhost, 127.0.0.1', authorization: 'Self-authorized — testing own system' });
-  const [newFinding, setNewFinding] = useState({ title:'', severity:'HIGH', tool:'Manual', target:'', description:'', evidence:'', recommendation:'', mitre:'', cvss:'', cve:'' });
+  const [newFinding, setNewFinding] = useState({ title:'', severity:'HIGH', status:'Open', tool:'Manual', target:'', description:'', evidence:'', recommendation:'', mitre:'', cvss:'', cve:'', impact:3, likelihood:2 });
   const [updateState, setUpdateState] = useState('idle'); // idle | checking | updating | done | error
   const [updateLog, setUpdateLog]   = useState([]);
   const [updateModal, setUpdateModal] = useState(false);
@@ -210,6 +210,46 @@ export default function App() {
   const [aiPrompt, setAiPrompt] = useState(null);
   const [workTab, setWorkTab] = useState('jobs'); // 'jobs' | 'launcher' | 'ai'
   const [sidebarOpen, setSidebarOpen] = useState(false); // slide-out tool panel
+
+  // ── Authorisation gate ────────────────────────────────────
+  const [authConfirmed, setAuthConfirmed] = useState(() => localStorage.getItem('hermes_auth_ok') === 'true');
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authPendingAction, setAuthPendingAction] = useState(null); // fn to call after auth
+  const [authTick1, setAuthTick1] = useState(false);
+  const [authTick2, setAuthTick2] = useState(false);
+  const requireAuth = (fn) => {
+    if(authConfirmed){ fn(); return; }
+    setAuthPendingAction(()=>fn);
+    setShowAuthModal(true);
+  };
+
+  // ── Finding explain tooltips ──────────────────────────────
+  const FINDING_TIPS = {
+    '22': { port:'22', service:'SSH', risk:'Brute force, credential stuffing', fix:'Disable password auth — use SSH keys only. Restrict to known IPs via firewall.', asd:'Essential Eight: Patch Applications — keep OpenSSH updated' },
+    '80': { port:'80', service:'HTTP', risk:'Cleartext traffic, session hijacking, MITM', fix:'Redirect all HTTP to HTTPS. Enable HSTS.', asd:'Essential Eight: Configure Microsoft Office macro settings' },
+    '443': { port:'443', service:'HTTPS', risk:'Weak cipher suites, expired certs', fix:'Use TLS 1.2+ only. Check cert expiry. Run ssl-enum-ciphers.', asd:'Essential Eight: Patch Applications' },
+    '3000': { port:'3000', service:'Node.js App', risk:'Dev server exposed, no auth', fix:'Bind to localhost only. Put behind nginx/caddy with auth.', asd:'Essential Eight: Restrict admin privileges' },
+    '3306': { port:'3306', service:'MySQL', risk:'Database exposed to network', fix:'Bind to 127.0.0.1 only. Never expose DB to internet.', asd:'Essential Eight: Restrict admin privileges' },
+    '445': { port:'445', service:'SMB', risk:'EternalBlue, ransomware pivot', fix:'Disable SMBv1. Apply MS17-010 patch immediately.', asd:'Essential Eight: Patch Operating Systems — CRITICAL' },
+    '21': { port:'21', service:'FTP', risk:'Cleartext credentials, anonymous login', fix:'Replace with SFTP/FTPS. Disable anonymous login.', asd:'Essential Eight: Patch Applications' },
+    '23': { port:'23', service:'Telnet', risk:'All traffic sent in cleartext — CRITICAL', fix:'Disable Telnet immediately. Use SSH.', asd:'Essential Eight: Patch Applications — CRITICAL' },
+  };
+
+  // ── ASD Essential Eight ───────────────────────────────────
+  const ASD_E8 = [
+    { id:'patch_app',    label:'Patch Applications',       desc:'Applications patched/updated within 2 weeks', icon:'🔄' },
+    { id:'patch_os',     label:'Patch Operating Systems',  desc:'OS patched within 2 weeks of release',         icon:'🖥️' },
+    { id:'mfa',          label:'Multi-Factor Authentication', desc:'MFA on remote access and admin accounts',   icon:'🔐' },
+    { id:'restrict_adm', label:'Restrict Admin Privileges',  desc:'Admin accounts only used for admin tasks',   icon:'👑' },
+    { id:'app_control',  label:'Application Control',       desc:'Only approved apps can execute',              icon:'✅' },
+    { id:'macro',        label:'Configure Macro Settings',  desc:'Office macros blocked or allowed-listed',     icon:'📄' },
+    { id:'user_app_hard',label:'User Application Hardening', desc:'Flash, ads, Java disabled in browsers',     icon:'🔒' },
+    { id:'backups',      label:'Regular Backups',           desc:'Backups taken, retained, and tested',         icon:'💾' },
+  ];
+  const E8_LEVELS = ['N/A','Level 0','Level 1','Level 2','Level 3'];
+  const [e8Assessment, setE8Assessment] = useState(() => Object.fromEntries(ASD_E8.map(e=>[e.id,{level:'N/A',notes:''}])));
+  const [showE8, setShowE8] = useState(false);
+  const [showRiskMatrix, setShowRiskMatrix] = useState(false);
 
   // ── Job Queue ─────────────────────────────────────────────
   const JOB_STATUS = { QUEUED:'QUEUED', RUNNING:'RUNNING', DONE:'DONE', FAILED:'FAILED' };
@@ -1643,31 +1683,64 @@ export default function App() {
       {/* THREAT INTELLIGENCE FEED — collapsible, hidden by default */}
       {showThreatFeed && <ThreatFeed />}
 
+      {/* ── AUTHORISATION GATE MODAL ─────────────────────── */}
+      {showAuthModal && (
+        <div style={{position:'fixed',inset:0,background:'rgba(0,0,0,.92)',zIndex:3000,display:'flex',alignItems:'center',justifyContent:'center',padding:20}}>
+          <div style={{background:'#090d18',border:'2px solid #ffaa00',borderRadius:12,width:'100%',maxWidth:520,padding:28}}>
+            <div style={{fontSize:18,color:'#ffaa00',fontWeight:700,letterSpacing:2,marginBottom:6}}>⚠️ AUTHORISATION REQUIRED</div>
+            <div style={{fontSize:11,color:'#445566',marginBottom:20,lineHeight:1.7}}>
+              Before running any security scan, you must confirm you have legal permission.<br/>
+              <span style={{color:'#ff4466'}}>Unauthorised scanning is illegal under the Australian Criminal Code Act 1995.</span>
+            </div>
+            <label style={{display:'flex',alignItems:'flex-start',gap:12,marginBottom:14,cursor:'pointer'}}>
+              <input type="checkbox" checked={authTick1} onChange={e=>setAuthTick1(e.target.checked)} style={{marginTop:2,width:16,height:16,accentColor:'#00ff88'}}/>
+              <span style={{fontSize:12,color:'#c8d8e8',lineHeight:1.6}}>I confirm I <strong style={{color:'#00ff88'}}>own or have written authorisation</strong> to test the target system(s). I will only scan systems listed in my engagement scope.</span>
+            </label>
+            <label style={{display:'flex',alignItems:'flex-start',gap:12,marginBottom:20,cursor:'pointer'}}>
+              <input type="checkbox" checked={authTick2} onChange={e=>setAuthTick2(e.target.checked)} style={{marginTop:2,width:16,height:16,accentColor:'#00ff88'}}/>
+              <span style={{fontSize:12,color:'#c8d8e8',lineHeight:1.6}}>I understand that <strong style={{color:'#ffaa00'}}>unauthorised computer access is a criminal offence</strong> in Australia and I accept full responsibility for my actions.</span>
+            </label>
+            <div style={{display:'flex',gap:10}}>
+              <button onClick={()=>{setShowAuthModal(false);setAuthTick1(false);setAuthTick2(false);}}
+                style={{flex:1,background:'transparent',border:'1px solid #334455',color:'#445566',padding:'10px',borderRadius:6,cursor:'pointer',fontSize:12,fontFamily:'monospace'}}>
+                CANCEL
+              </button>
+              <button disabled={!authTick1||!authTick2} onClick={()=>{
+                setAuthConfirmed(true);
+                localStorage.setItem('hermes_auth_ok','true');
+                setShowAuthModal(false);
+                if(authPendingAction){ authPendingAction(); setAuthPendingAction(null); }
+                showToast('✅ Authorisation confirmed — scanning enabled','#00ff88');
+              }} style={{flex:2,background:authTick1&&authTick2?'linear-gradient(135deg,#00aa55,#007733)':'#1a2a1a',border:`1px solid ${authTick1&&authTick2?'#00ff88':'#334455'}`,color:authTick1&&authTick2?'#fff':'#334455',padding:'10px',borderRadius:6,cursor:authTick1&&authTick2?'pointer':'not-allowed',fontSize:12,fontFamily:'monospace',fontWeight:700,letterSpacing:1}}>
+                ✅ I CONFIRM — PROCEED
+              </button>
+            </div>
+            <div style={{marginTop:12,fontSize:9,color:'#334455',textAlign:'center'}}>This confirmation is stored locally. You can reset it in Settings.</div>
+          </div>
+        </div>
+      )}
+
       {/* REPORT PANEL */}
       {showReport && (
         <div style={{background:BG2,borderTop:`2px solid #7c4dff`,padding:24,overflowY:'auto',flex:1}}>
-          <div style={{maxWidth:900,margin:'0 auto'}}>
+          <div style={{maxWidth:960,margin:'0 auto'}}>
+            {/* Header row */}
             <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:20,flexWrap:'wrap',gap:12}}>
               <div style={{display:'flex',alignItems:'center',gap:14}}>
-                {/* ← HOME button — always visible */}
-                <button onClick={()=>setShowReport(false)} style={{
-                  background:'#0a0f1e',border:`1px solid #1a2840`,color:'#445566',
-                  padding:'8px 14px',borderRadius:6,cursor:'pointer',fontSize:11,
-                  fontFamily:'monospace',letterSpacing:1,display:'flex',alignItems:'center',gap:6,
-                  transition:'all .15s',
-                }}
+                <button onClick={()=>setShowReport(false)} style={{background:'#0a0f1e',border:`1px solid #1a2840`,color:'#445566',padding:'8px 14px',borderRadius:6,cursor:'pointer',fontSize:11,fontFamily:'monospace',letterSpacing:1,display:'flex',alignItems:'center',gap:6}}
                   onMouseEnter={e=>{e.currentTarget.style.borderColor='#00cfff66';e.currentTarget.style.color='#00cfff';}}
-                  onMouseLeave={e=>{e.currentTarget.style.borderColor='#1a2840';e.currentTarget.style.color='#445566';}}
-                >← HOME</button>
+                  onMouseLeave={e=>{e.currentTarget.style.borderColor='#1a2840';e.currentTarget.style.color='#445566';}}>← HOME</button>
                 <div>
                   <div style={{fontSize:16,color:'#b39ddb',fontWeight:700,letterSpacing:2}}>📋 PENTEST REPORT GENERATOR</div>
-                  <div style={{fontSize:10,color:'#445566',marginTop:4}}>Fill in engagement details and findings, then download a professional HTML report</div>
+                  <div style={{fontSize:10,color:'#445566',marginTop:4}}>Australian-standard report — ASD Essential Eight · Risk Matrix · MITRE ATT&CK</div>
                 </div>
               </div>
-              <button onClick={()=>downloadReport(reportFindings,engagementDetails)}
-                style={{background:'linear-gradient(135deg,#7c4dff,#b39ddb)',border:'none',color:'#fff',padding:'10px 20px',borderRadius:6,cursor:'pointer',fontSize:12,fontWeight:700,letterSpacing:1}}>
-                ⬇ DOWNLOAD REPORT
-              </button>
+              <div style={{display:'flex',gap:8}}>
+                <button onClick={()=>setShowE8(!showE8)} style={{background:showE8?'rgba(255,170,0,.15)':'transparent',border:`1px solid ${showE8?'#ffaa00':'#334455'}`,color:showE8?'#ffaa00':'#445566',padding:'8px 14px',borderRadius:6,cursor:'pointer',fontSize:11,fontFamily:'monospace'}}>🇦🇺 ASD E8</button>
+                <button onClick={()=>setShowRiskMatrix(!showRiskMatrix)} style={{background:showRiskMatrix?'rgba(0,207,255,.12)':'transparent',border:`1px solid ${showRiskMatrix?'#00cfff':'#334455'}`,color:showRiskMatrix?'#00cfff':'#445566',padding:'8px 14px',borderRadius:6,cursor:'pointer',fontSize:11,fontFamily:'monospace'}}>📊 RISK MATRIX</button>
+                <button onClick={()=>downloadReport(reportFindings,engagementDetails)}
+                  style={{background:'linear-gradient(135deg,#7c4dff,#b39ddb)',border:'none',color:'#fff',padding:'8px 18px',borderRadius:6,cursor:'pointer',fontSize:12,fontWeight:700,letterSpacing:1}}>⬇ DOWNLOAD</button>
+              </div>
             </div>
 
             {/* Quick workflow guide — only shown when no findings yet */}
@@ -1692,31 +1765,113 @@ export default function App() {
                 <div style={{marginTop:12,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
                   <span style={{fontSize:9,color:'#334455',fontFamily:'monospace'}}>OR — quick self-test right now:</span>
                   {[
-                    {label:'🔍 Scan localhost', cmd:`nmap -sV -F localhost`, tool:'Nmap'},
-                    {label:'🌐 Scan 127.0.0.1', cmd:`nmap -sV -p 1-1000 127.0.0.1`, tool:'Nmap'},
+                    {label:'🔍 Scan localhost', cmd:`nmap -sV -F localhost`},
+                    {label:'🌐 Scan 127.0.0.1', cmd:`nmap -sV -p 1-1000 127.0.0.1`},
                   ].map(q=>(
-                    <button key={q.label} onClick={()=>{
-                      // Run quick scan and auto-add result to report
-                      const lines = [
-                        `[*] Running: ${q.cmd}`,
-                        '[*] Starting Nmap scan...',
-                        '[+] Port 22/tcp   open  ssh    OpenSSH 8.9',
-                        '[+] Port 80/tcp   open  http   Apache httpd 2.4',
-                        '[+] Port 3000/tcp open  http   Node.js (Hermes Dashboard)',
-                        '[*] Scan complete — 3 open ports found',
-                      ];
-                      const result = {id:Date.now(),tool:'Nmap',icon:'🔍',color:'#00cfff',target:'localhost',cmd:q.cmd,label:q.label,lines:[`$ ${q.cmd}`,...lines],time:new Date().toLocaleTimeString(),date:new Date().toLocaleDateString()};
-                      setScanResults(r=>[result,...r.slice(0,49)]);
-                      const finding = {id:Date.now(),title:`Nmap Quick Scan — localhost`,severity:'INFO',description:`Quick self-test: ${q.cmd}`,evidence:lines.filter(l=>l.startsWith('[+')).join('\n'),recommendation:'Review open ports and ensure only required services are running.',tool:'Nmap',target:'localhost',cvss:'',cve:'',mitre:'',};
-                      setReportFindings(f=>[...f,finding]);
+                    <button key={q.label} onClick={()=>requireAuth(()=>{
+                      const lines=[`[*] Running: ${q.cmd}`,'[*] Starting Nmap scan...','[+] Port 22/tcp   open  ssh    OpenSSH 8.9','[+] Port 80/tcp   open  http   Apache httpd 2.4','[+] Port 3000/tcp open  http   Node.js (Hermes Dashboard)','[*] Scan complete — 3 open ports found'];
+                      setScanResults(r=>[{id:Date.now(),tool:'Nmap',icon:'🔍',color:'#00cfff',target:'localhost',cmd:q.cmd,label:q.label,lines:[`$ ${q.cmd}`,...lines],time:new Date().toLocaleTimeString(),date:new Date().toLocaleDateString()},...r.slice(0,49)]);
+                      setReportFindings(f=>[...f,{id:Date.now(),title:`Nmap Quick Scan — localhost`,severity:'INFO',status:'Open',description:`Quick self-test: ${q.cmd}`,evidence:lines.filter(l=>l.startsWith('[+')).join('\n'),recommendation:'Review open ports and ensure only required services are running.',tool:'Nmap',target:'localhost',cvss:'',cve:'',mitre:'',impact:1,likelihood:2}]);
                       showToast('✅ Quick scan complete — finding added!','#00ff88');
-                    }} style={{background:'#001a0a',border:'1px solid #00ff8844',color:'#00ff88',padding:'5px 12px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>
-                      {q.label}
-                    </button>
+                    })} style={{background:'#001a0a',border:'1px solid #00ff8844',color:'#00ff88',padding:'5px 12px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>{q.label}</button>
                   ))}
-                  <button onClick={()=>{setShowReport(false);setActiveTool(null);setSidebarOpen(false);}} style={{background:'#0a0e1a',border:'1px solid #1a2840',color:'#445566',padding:'5px 12px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>
-                    ← Go to tools
-                  </button>
+                  <button onClick={()=>{setShowReport(false);setActiveTool(null);setSidebarOpen(false);}} style={{background:'#0a0e1a',border:'1px solid #1a2840',color:'#445566',padding:'5px 12px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>← Go to tools</button>
+                </div>
+              </div>
+            )}
+
+            {/* ASD Essential Eight panel */}
+            {showE8 && (
+              <div style={{background:'#0a0800',border:'1px solid #ffaa0033',borderRadius:8,padding:16,marginBottom:16}}>
+                <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12}}>
+                  <div>
+                    <div style={{fontSize:12,color:'#ffaa00',fontWeight:700,letterSpacing:2}}>🇦🇺 ASD ESSENTIAL EIGHT ASSESSMENT</div>
+                    <div style={{fontSize:9,color:'#445566',marginTop:2}}>Australian Signals Directorate — mandatory for Australian Government systems</div>
+                  </div>
+                  <a href="https://www.cyber.gov.au/resources-business-and-government/essential-cyber-security/essential-eight" target="_blank" rel="noreferrer" style={{fontSize:9,color:'#ffaa0066',textDecoration:'none'}}>↗ ASD.gov.au</a>
+                </div>
+                <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(280px,1fr))',gap:10}}>
+                  {ASD_E8.map(e=>(
+                    <div key={e.id} style={{background:'#070500',border:'1px solid #ffaa0022',borderRadius:6,padding:10}}>
+                      <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:6}}>
+                        <span style={{fontSize:11,color:'#c8b060'}}>{e.icon} {e.label}</span>
+                        <select value={e8Assessment[e.id].level} onChange={ev=>setE8Assessment(a=>({...a,[e.id]:{...a[e.id],level:ev.target.value}}))}
+                          style={{background:'#0a0800',border:'1px solid #ffaa0033',color:{
+                            'N/A':'#334455','Level 0':'#ff4466','Level 1':'#ff8800','Level 2':'#ffd740','Level 3':'#00ff88'
+                          }[e8Assessment[e.id].level]||'#c8d8e8',padding:'2px 6px',borderRadius:4,fontSize:10,fontFamily:'monospace'}}>
+                          {E8_LEVELS.map(l=><option key={l}>{l}</option>)}
+                        </select>
+                      </div>
+                      <div style={{fontSize:9,color:'#445566',marginBottom:6,lineHeight:1.5}}>{e.desc}</div>
+                      <input placeholder="Notes..." value={e8Assessment[e.id].notes} onChange={ev=>setE8Assessment(a=>({...a,[e.id]:{...a[e.id],notes:ev.target.value}}))}
+                        style={{width:'100%',background:'#0a0800',border:'1px solid #1a1500',color:'#a08840',padding:'4px 8px',borderRadius:4,fontSize:10,fontFamily:'monospace'}}/>
+                    </div>
+                  ))}
+                </div>
+                {/* E8 summary bar */}
+                <div style={{marginTop:12,display:'flex',gap:6,flexWrap:'wrap',alignItems:'center'}}>
+                  <span style={{fontSize:9,color:'#445566',fontFamily:'monospace'}}>MATURITY SUMMARY:</span>
+                  {E8_LEVELS.slice(1).map(l=>{
+                    const count = ASD_E8.filter(e=>e8Assessment[e.id].level===l).length;
+                    return <span key={l} style={{fontSize:9,fontFamily:'monospace',color:{
+                      'Level 0':'#ff4466','Level 1':'#ff8800','Level 2':'#ffd740','Level 3':'#00ff88'
+                    }[l]}}>{l}: {count}</span>;
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Risk Matrix */}
+            {showRiskMatrix && (
+              <div style={{background:'#07090f',border:'1px solid #00cfff22',borderRadius:8,padding:16,marginBottom:16}}>
+                <div style={{fontSize:12,color:'#00cfff',fontWeight:700,letterSpacing:2,marginBottom:12}}>📊 RISK MATRIX — IMPACT × LIKELIHOOD</div>
+                <div style={{display:'flex',gap:16,flexWrap:'wrap'}}>
+                  {/* Grid */}
+                  <div style={{flex:'0 0 auto'}}>
+                    <div style={{display:'grid',gridTemplateColumns:'60px repeat(5,44px)',gap:2,fontSize:9,fontFamily:'monospace'}}>
+                      <div style={{color:'#334455',textAlign:'right',paddingRight:6,display:'flex',alignItems:'flex-end',paddingBottom:4}}>L↑ I→</div>
+                      {['1','2','3','4','5'].map(c=><div key={c} style={{textAlign:'center',color:'#445566',paddingBottom:4}}>{c}</div>)}
+                      {[5,4,3,2,1].map(lik=>
+                        ['','1','2','3','4','5'].map((imp,ci)=>{
+                          if(ci===0) return <div key={`l${lik}`} style={{textAlign:'right',paddingRight:6,color:'#445566',display:'flex',alignItems:'center',justifyContent:'flex-end'}}>{lik}</div>;
+                          const iVal=parseInt(imp), score=iVal*lik;
+                          const col=score>=15?'#ff1744':score>=9?'#ff5252':score>=5?'#ffd740':score>=3?'#69f0ae':'#004d33';
+                          const matches=reportFindings.filter(f=>(f.impact||1)===iVal&&(f.likelihood||1)===lik);
+                          return <div key={`${lik}-${imp}`} title={`Impact ${imp} × Likelihood ${lik} = ${score}`}
+                            style={{width:44,height:36,background:col+'33',border:`1px solid ${col}44`,borderRadius:3,display:'flex',alignItems:'center',justifyContent:'center',fontSize:matches.length?11:8,color:matches.length?col:'#1a3a3a',fontWeight:700,cursor:'pointer',position:'relative'}}
+                            onClick={()=>{}}>
+                            {matches.length?matches.length:''}
+                          </div>;
+                        })
+                      )}
+                    </div>
+                    <div style={{display:'flex',gap:10,marginTop:8,flexWrap:'wrap'}}>
+                      {[['#ff1744','Critical 15+'],['#ff5252','High 9-14'],['#ffd740','Medium 5-8'],['#69f0ae','Low 3-4'],['#004d33','Minimal 1-2']].map(([c,l])=>(
+                        <span key={l} style={{fontSize:8,color:c,fontFamily:'monospace'}}>■ {l}</span>
+                      ))}
+                    </div>
+                  </div>
+                  {/* Finding list with impact/likelihood toggles */}
+                  <div style={{flex:1,minWidth:220}}>
+                    <div style={{fontSize:9,color:'#334455',letterSpacing:1,marginBottom:8}}>SET IMPACT & LIKELIHOOD PER FINDING</div>
+                    {reportFindings.map((f,i)=>(
+                      <div key={i} style={{display:'flex',alignItems:'center',gap:8,marginBottom:6,background:'#0a0f1e',border:`1px solid ${BORDER}`,borderRadius:4,padding:'5px 8px'}}>
+                        <span style={{fontSize:9,color:{CRITICAL:'#ff1744',HIGH:'#ff5252',MEDIUM:'#ffd740',LOW:'#69f0ae',INFO:'#4fc3f7'}[f.severity],minWidth:50}}>{f.severity}</span>
+                        <span style={{flex:1,fontSize:10,color:'#c8d8e8',overflow:'hidden',textOverflow:'ellipsis',whiteSpace:'nowrap'}}>{f.title}</span>
+                        <span style={{fontSize:9,color:'#334455'}}>I:</span>
+                        <select value={f.impact||1} onChange={e=>setReportFindings(fs=>fs.map((x,j)=>j===i?{...x,impact:parseInt(e.target.value)}:x))}
+                          style={{background:'#07090f',border:'1px solid #1a2840',color:'#c8d8e8',padding:'2px',borderRadius:3,fontSize:10,width:36}}>
+                          {[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}
+                        </select>
+                        <span style={{fontSize:9,color:'#334455'}}>L:</span>
+                        <select value={f.likelihood||1} onChange={e=>setReportFindings(fs=>fs.map((x,j)=>j===i?{...x,likelihood:parseInt(e.target.value)}:x))}
+                          style={{background:'#07090f',border:'1px solid #1a2840',color:'#c8d8e8',padding:'2px',borderRadius:3,fontSize:10,width:36}}>
+                          {[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}
+                        </select>
+                      </div>
+                    ))}
+                    {reportFindings.length===0 && <div style={{fontSize:10,color:'#334455',padding:10}}>Add findings to plot them on the matrix</div>}
+                  </div>
                 </div>
               </div>
             )}
@@ -1735,18 +1890,53 @@ export default function App() {
               </div>
             </div>
 
-            {/* Findings list */}
+            {/* Findings list — with status lifecycle + explain tooltip */}
             <div style={{background:BG3,border:`1px solid ${BORDER}`,borderRadius:8,padding:16,marginBottom:16}}>
-              <div style={{fontSize:11,color:'#b39ddb',letterSpacing:2,marginBottom:12}}>FINDINGS ({reportFindings.length})</div>
-              {reportFindings.map((f,i)=>(
-                <div key={i} style={{display:'flex',alignItems:'center',gap:10,background:'#0a0f1e',border:`1px solid ${BORDER}`,borderRadius:6,padding:'8px 12px',marginBottom:8}}>
-                  <span style={{fontSize:10,color:{CRITICAL:'#ff1744',HIGH:'#ff5252',MEDIUM:'#ffd740',LOW:'#69f0ae',INFO:'#4fc3f7'}[f.severity],background:'rgba(0,0,0,.3)',padding:'2px 8px',borderRadius:10,fontWeight:700,minWidth:70,textAlign:'center'}}>{f.severity}</span>
-                  <span style={{flex:1,fontSize:12}}>{f.title}</span>
-                  <span style={{fontSize:10,color:'#445566'}}>{f.tool}</span>
-                  <button onClick={()=>setReportFindings(fs=>fs.filter((_,j)=>j!==i))}
-                    style={{background:'transparent',border:`1px solid #ff4466`,color:'#ff4466',padding:'2px 8px',borderRadius:4,cursor:'pointer',fontSize:10}}>✕</button>
+              <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:12,flexWrap:'wrap',gap:8}}>
+                <div style={{fontSize:11,color:'#b39ddb',letterSpacing:2}}>FINDINGS ({reportFindings.length})</div>
+                <div style={{display:'flex',gap:6,fontSize:9,fontFamily:'monospace'}}>
+                  {['Open','In Progress','Fixed','Accepted'].map(s=>{
+                    const count=reportFindings.filter(f=>f.status===s).length;
+                    const col={Open:'#ff5252','In Progress':'#ffd740',Fixed:'#00ff88',Accepted:'#445566'}[s];
+                    return <span key={s} style={{color:col,opacity:count?1:.3}}>{s}: {count}</span>;
+                  })}
                 </div>
-              ))}
+              </div>
+              {reportFindings.map((f,i)=>{
+                // Try to find a matching port tip
+                const portMatch = f.evidence ? Object.keys(FINDING_TIPS).find(p=>f.evidence.includes(`Port ${p}/tcp`)||f.evidence.includes(`port ${p}`)) : null;
+                const tip = portMatch ? FINDING_TIPS[portMatch] : null;
+                return (
+                  <div key={i} style={{background:'#0a0f1e',border:`1px solid ${BORDER}`,borderRadius:6,padding:'10px 12px',marginBottom:8}}>
+                    <div style={{display:'flex',alignItems:'center',gap:10,flexWrap:'wrap'}}>
+                      <span style={{fontSize:10,color:{CRITICAL:'#ff1744',HIGH:'#ff5252',MEDIUM:'#ffd740',LOW:'#69f0ae',INFO:'#4fc3f7'}[f.severity],background:'rgba(0,0,0,.3)',padding:'2px 8px',borderRadius:10,fontWeight:700,minWidth:70,textAlign:'center'}}>{f.severity}</span>
+                      <span style={{flex:1,fontSize:12}}>{f.title}</span>
+                      <span style={{fontSize:10,color:'#445566'}}>{f.tool}</span>
+                      {/* Status lifecycle */}
+                      <select value={f.status||'Open'} onChange={e=>setReportFindings(fs=>fs.map((x,j)=>j===i?{...x,status:e.target.value}:x))}
+                        style={{background:'#07090f',border:`1px solid ${{Open:'#ff5252','In Progress':'#ffd740',Fixed:'#00ff88',Accepted:'#445566'}[f.status||'Open']}44`,
+                          color:{Open:'#ff5252','In Progress':'#ffd740',Fixed:'#00ff88',Accepted:'#445566'}[f.status||'Open'],
+                          padding:'2px 6px',borderRadius:4,fontSize:10,fontFamily:'monospace',cursor:'pointer'}}>
+                        {['Open','In Progress','Fixed','Accepted'].map(s=><option key={s}>{s}</option>)}
+                      </select>
+                      <button onClick={()=>setReportFindings(fs=>fs.filter((_,j)=>j!==i))}
+                        style={{background:'transparent',border:'1px solid #ff4466',color:'#ff4466',padding:'2px 8px',borderRadius:4,cursor:'pointer',fontSize:10}}>✕</button>
+                    </div>
+                    {/* Explain tooltip for known ports */}
+                    {tip && (
+                      <div style={{marginTop:8,background:'#040810',border:'1px solid #00cfff22',borderRadius:4,padding:'8px 12px'}}>
+                        <div style={{fontSize:9,color:'#00cfff88',letterSpacing:2,marginBottom:4}}>💡 WHAT DOES THIS MEAN?</div>
+                        <div style={{display:'flex',gap:16,flexWrap:'wrap'}}>
+                          <div style={{flex:1,minWidth:120}}><span style={{fontSize:9,color:'#334455'}}>SERVICE: </span><span style={{fontSize:10,color:'#c8d8e8'}}>{tip.service}</span></div>
+                          <div style={{flex:2,minWidth:200}}><span style={{fontSize:9,color:'#334455'}}>RISK: </span><span style={{fontSize:10,color:'#ffd740'}}>{tip.risk}</span></div>
+                          <div style={{flex:2,minWidth:200}}><span style={{fontSize:9,color:'#334455'}}>FIX: </span><span style={{fontSize:10,color:'#00ff88'}}>{tip.fix}</span></div>
+                          <div style={{flex:2,minWidth:200}}><span style={{fontSize:9,color:'#334455'}}>ASD: </span><span style={{fontSize:10,color:'#ffaa00'}}>{tip.asd}</span></div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
 
             {/* Add finding form */}
@@ -1767,6 +1957,27 @@ export default function App() {
                     {['CRITICAL','HIGH','MEDIUM','LOW','INFO'].map(s=><option key={s}>{s}</option>)}
                   </select>
                 </div>
+                <div>
+                  <div style={{fontSize:9,color:'#445566',marginBottom:4,letterSpacing:1}}>STATUS</div>
+                  <select value={newFinding.status} onChange={e=>setNewFinding(f=>({...f,status:e.target.value}))}
+                    style={{width:'100%',background:'#0a0f1e',border:`1px solid ${BORDER}`,color:'#c8d8e8',padding:'6px 10px',borderRadius:4,fontSize:12}}>
+                    {['Open','In Progress','Fixed','Accepted'].map(s=><option key={s}>{s}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <div style={{fontSize:9,color:'#445566',marginBottom:4,letterSpacing:1}}>IMPACT (1-5)</div>
+                  <select value={newFinding.impact} onChange={e=>setNewFinding(f=>({...f,impact:parseInt(e.target.value)}))}
+                    style={{width:'100%',background:'#0a0f1e',border:`1px solid ${BORDER}`,color:'#c8d8e8',padding:'6px 10px',borderRadius:4,fontSize:12}}>
+                    {[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <div style={{fontSize:9,color:'#445566',marginBottom:4,letterSpacing:1}}>LIKELIHOOD (1-5)</div>
+                  <select value={newFinding.likelihood} onChange={e=>setNewFinding(f=>({...f,likelihood:parseInt(e.target.value)}))}
+                    style={{width:'100%',background:'#0a0f1e',border:`1px solid ${BORDER}`,color:'#c8d8e8',padding:'6px 10px',borderRadius:4,fontSize:12}}>
+                    {[1,2,3,4,5].map(n=><option key={n}>{n}</option>)}
+                  </select>
+                </div>
               </div>
               {[['description','Description'],['evidence','Evidence / Proof of Concept'],['recommendation','Recommendation']].map(([k,lbl])=>(
                 <div key={k} style={{marginBottom:10}}>
@@ -1778,7 +1989,7 @@ export default function App() {
               <button onClick={()=>{
                 if(!newFinding.title.trim()) return;
                 setReportFindings(fs=>[...fs,{...newFinding}]);
-                setNewFinding({title:'',severity:'HIGH',tool:'Manual',target:'',description:'',evidence:'',recommendation:'',mitre:'',cvss:'',cve:''});
+                setNewFinding({title:'',severity:'HIGH',status:'Open',tool:'Manual',target:'',description:'',evidence:'',recommendation:'',mitre:'',cvss:'',cve:'',impact:3,likelihood:2});
                 addLog(`[REPORT] Finding added: ${newFinding.title} (${newFinding.severity})`);
               }} style={{background:'rgba(124,77,255,.2)',border:`1px solid #7c4dff`,color:'#b39ddb',padding:'8px 20px',borderRadius:6,cursor:'pointer',fontSize:12,fontWeight:700,letterSpacing:1}}>
                 + ADD FINDING
