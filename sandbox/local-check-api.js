@@ -210,6 +210,11 @@ const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${PORT}`);
   const path = url.pathname;
 
+  // GET /health — health check
+  if (req.method === 'GET' && path === '/health') {
+    return json(res, 200, { ok: true });
+  }
+
   // GET /checks — list all available checks
   if (req.method === 'GET' && path === '/checks') {
     const list = Object.entries(E8_CHECKS).map(([id, c]) => ({

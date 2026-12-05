@@ -160,6 +160,13 @@ const server = http.createServer((req, res) => {
 
   const url = new URL(req.url, `http://localhost:${PORT}`);
 
+  // GET /health — health check
+  if (req.method === 'GET' && url.pathname === '/health') {
+    res.writeHead(200, CORS);
+    res.end(JSON.stringify({ ok: true }));
+    return;
+  }
+
   // GET /status — check if sandbox is running
   if (req.method === 'GET' && url.pathname === '/status') {
     getSandboxStatus((info) => {

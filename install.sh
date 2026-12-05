@@ -264,9 +264,10 @@ hdr "STEP 6 — Systemd services (auto-start on boot)"
 # Helper: write one systemd service unit
 # Uses Type=simple (works on ALL systemd versions including old Kali)
 write_service() {
-  local NAME="$1" DESC="$2" USER_="$3" EXEC="$4" PKILL_PAT="$5" EXTRA="$6"
+  local NAME="$1" DESC="$2" USER_="$3" EXEC="$4" PKILL_PAT="$5" EXTRA="$6" WORKDIR="$7"
   local HOME_DIR
   HOME_DIR=$(eval echo "~$USER_" 2>/dev/null || echo "/root")
+  local WD="${WORKDIR:-$SCRIPT_DIR}"
   cat > "/etc/systemd/system/${NAME}.service" << EOF
 [Unit]
 Description=Hermes — $DESC
@@ -275,7 +276,7 @@ After=network.target
 [Service]
 Type=simple
 User=$USER_
-WorkingDirectory=$SCRIPT_DIR
+WorkingDirectory=$WD
 Environment=HOME=${HOME_DIR}
 Environment=PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=$EXEC
@@ -304,13 +305,13 @@ start_direct() {
 
 if [ -n "$NODE_BIN" ]; then
   write_service "hermes-sandbox" "Sandbox API (port 7788)" "$REAL_USER" \
-    "$NODE_BIN $SCRIPT_DIR/sandbox/sandbox-api.js" "sandbox-api.js" ""
+    "$NODE_BIN $SCRIPT_DIR/sandbox/sandbox-api.js" "sandbox-api.js" "" "$SCRIPT_DIR/sandbox"
 
   write_service "hermes-check" "Local Check API (port 7789)" "$REAL_USER" \
-    "$NODE_BIN $SCRIPT_DIR/sandbox/local-check-api.js" "local-check-api.js" ""
+    "$NODE_BIN $SCRIPT_DIR/sandbox/local-check-api.js" "local-check-api.js" "" "$SCRIPT_DIR/sandbox"
 
   write_service "hermes-setup" "Setup API (port 7790)" "root" \
-    "$NODE_BIN $SCRIPT_DIR/sandbox/setup-api.js" "setup-api.js" ""
+    "$NODE_BIN $SCRIPT_DIR/sandbox/setup-api.js" "setup-api.js" "" "$SCRIPT_DIR/sandbox"
 
   systemctl daemon-reload 2>/dev/null
   systemctl enable hermes-sandbox hermes-check hermes-setup 2>/dev/null

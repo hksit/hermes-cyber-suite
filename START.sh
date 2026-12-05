@@ -41,8 +41,11 @@ if [ "$API_UP" -ge 2 ] && [ "$DASH_UP" -eq 1 ]; then
   echo -e "  ${B}Open your browser:  ${G}http://localhost:3000${N}"
   echo ""
   # Auto-open browser
-  if command -v xdg-open &>/dev/null; then xdg-open http://localhost:3000 &>/dev/null &
-  elif command -v firefox &>/dev/null; then firefox http://localhost:3000 &>/dev/null &; fi
+  if command -v xdg-open &>/dev/null; then
+    xdg-open http://localhost:3000 &>/dev/null &
+  elif command -v firefox &>/dev/null; then
+    firefox http://localhost:3000 &>/dev/null &
+  fi
   exit 0
 fi
 
@@ -172,6 +175,9 @@ echo ""
 
 # Auto-open browser
 if [ "$DASH_UP" -eq 1 ]; then
-  if command -v xdg-open &>/dev/null; then xdg-open http://localhost:3000 &>/dev/null &
-  elif command -v firefox &>/dev/null; then firefox http://localhost:3000 &>/dev/null &; fi
+  if command -v xdg-open &>/dev/null; then
+    xdg-open http://localhost:3000 &>/dev/null &
+  elif command -v firefox &>/dev/null; then
+    firefox http://localhost:3000 &>/dev/null &
+  fi
 fi
