@@ -703,15 +703,16 @@ export default function App() {
     // Step 2 — CISA KEV
     ulog('🛡️  [2/5] Fetching CISA Known Exploited Vulnerabilities...', '#ffd740');
     try {
-      const r = await fetch('https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json');
+      // Use GitHub mirror — cisa.gov blocks cross-origin requests from servers
+      const r = await fetch('https://raw.githubusercontent.com/cisagov/kev-data/main/known_exploited_vulnerabilities.json');
       if(r.ok){
         const d = await r.json();
         const total = d.vulnerabilities?.length || 0;
         const latest = d.vulnerabilities?.slice(-1)[0];
         ulog(`  ✓ ${total} known-exploited vulnerabilities loaded`, '#00ff88');
         if(latest) ulog(`  ↳ Latest KEV: ${latest.cveID} — ${latest.vendorProject}`, '#ff5252');
-      } else { ulog('  ⚠ CISA API error — using cached', '#ffaa00'); }
-    } catch(e){ ulog('  ⚠ CISA fetch failed — offline?', '#ffaa00'); }
+      } else { ulog('  ⚠ CISA GitHub mirror unavailable', '#ffaa00'); }
+    } catch(e){ ulog('  ⚠ CISA fetch failed — check internet connection', '#ffaa00'); }
     await delay(500);
 
     // Step 3 — MITRE ATT&CK
