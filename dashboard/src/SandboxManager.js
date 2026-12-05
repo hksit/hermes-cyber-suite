@@ -317,8 +317,8 @@ export default function SandboxManager({ onClose }) {
         {/* ── Header ── */}
         <div style={{ background:BG3, borderBottom:`1px solid ${BORDER}`, padding:'10px 18px', display:'flex', alignItems:'center', justifyContent:'space-between' }}>
           <div>
-            <div style={{ fontSize:12, color:CYAN, fontWeight:700, letterSpacing:2 }}>🛡️ DOCKER SANDBOX — ISOLATED SCAN ENVIRONMENT</div>
-            <div style={{ fontSize:9, color:'#334455', marginTop:1 }}>Tools run inside Docker — your host PC is never affected</div>
+            <div style={{ fontSize:12, color:CYAN, fontWeight:700, letterSpacing:2 }}>🛡️ SANDBOX — ISOLATED SCAN ENVIRONMENT</div>
+            <div style={{ fontSize:9, color:'#334455', marginTop:1 }}>Tools run inside an isolated container — your host PC is never affected</div>
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
             <span style={{ display:'inline-block', width:7, height:7, borderRadius:'50%', background:statusColor, boxShadow:`0 0 8px ${statusColor}` }} />
