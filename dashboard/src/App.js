@@ -225,6 +225,75 @@ export default function App() {
     setShowAuthModal(true);
   };
 
+  // ── ASD E8 Auto-Detect ───────────────────────────────────────
+  // Uses browser APIs + heuristics to estimate current E8 maturity
+  const runE8AutoDetect = () => {
+    setShowE8(true);
+    // Detection heuristics based on browser/environment signals
+    const ua = navigator.userAgent || '';
+    const isWindows = /Windows/.test(ua);
+    const isMac = /Macintosh/.test(ua);
+    const isLinux = /Linux/.test(ua);
+    const isSecureCtx = window.isSecureContext; // HTTPS or localhost
+    const hasServiceWorker = 'serviceWorker' in navigator;
+    const hasCsp = !!document.querySelector('meta[http-equiv="Content-Security-Policy"]');
+    const cookieSecure = !document.cookie.includes('HttpOnly=false');
+    const browserVer = (() => {
+      const m = ua.match(/Chrome\/(\d+)/)||ua.match(/Firefox\/(\d+)/)||ua.match(/Safari\/(\d+)/);
+      return m ? parseInt(m[1]) : 0;
+    })();
+    const browserUpToDate = browserVer > 100;
+
+    // Score each control
+    const detectedLevels = {
+      patch_app: browserUpToDate ? 'Level 2' : 'Level 1',
+      patch_os: isWindows ? 'Level 1' : isLinux ? 'Level 2' : 'Level 1',
+      mfa: localStorage.getItem('hermes_mfa_enabled')==='true' ? 'Level 2' : 'Level 0',
+      restrict_adm: 'Level 1', // Cannot detect from browser — flag for manual check
+      app_control: isWindows ? 'Level 1' : 'Level 0',
+      macro: 'Level 1', // Default assumption
+      user_app_hard: isSecureCtx ? 'Level 2' : 'Level 1',
+      backups: localStorage.getItem('hermes_backups_confirmed')==='true' ? 'Level 2' : 'Level 0',
+    };
+
+    const detectedNotes = {
+      patch_app: `Browser: ${ua.split(' ').slice(-2).join(' ')} — ${browserUpToDate?'appears current':'may need update'}. Verify all apps are patched.`,
+      patch_os: `Detected OS: ${isWindows?'Windows':isMac?'macOS':isLinux?'Linux':'Unknown'}. Confirm OS patch schedule is active.`,
+      mfa: localStorage.getItem('hermes_mfa_enabled')==='true'?'MFA flag set in this app. Verify org-wide MFA on all internet-facing systems.':'No MFA detected for this application. Enable MFA for all internet-facing services.',
+      restrict_adm: 'Cannot auto-detect from browser. Manually verify: admin accounts are separate from standard user accounts.',
+      app_control: isWindows?'Windows detected — verify AppLocker or Windows Defender Application Control is configured.':'Verify application whitelisting is enforced (e.g. AppArmor on Linux, Gatekeeper on macOS).',
+      macro: 'Cannot detect macro settings from browser. Manually verify: Microsoft Office macros are blocked or restricted to signed macros only.',
+      user_app_hard: `Running in ${isSecureCtx?'secure context (HTTPS/localhost)':'non-secure context'}. Verify web browser hardening: extensions reviewed, JavaScript controlled.`,
+      backups: localStorage.getItem('hermes_backups_confirmed')==='true'?'Backup flag confirmed. Verify backups are tested regularly (restore drill).':'No backup confirmation recorded. Confirm: daily backups, offline/offsite copy, tested restore.',
+    };
+
+    setE8Assessment(prev => {
+      const updated = {...prev};
+      Object.keys(detectedLevels).forEach(id => {
+        // Only update if currently N/A or lower than detected
+        const currentLvl = prev[id]?.level || 'N/A';
+        const detectedLvl = detectedLevels[id];
+        const order = ['N/A','Level 0','Level 1','Level 2','Level 3'];
+        if(order.indexOf(detectedLvl) > order.indexOf(currentLvl)) {
+          updated[id] = { level: detectedLvl, notes: detectedNotes[id] };
+        } else if(currentLvl === 'N/A') {
+          updated[id] = { level: detectedLvl, notes: detectedNotes[id] };
+        } else {
+          // Keep existing level, just append note if empty
+          updated[id] = { ...prev[id], notes: prev[id]?.notes || detectedNotes[id] };
+        }
+      });
+      return updated;
+    });
+
+    // Show notification
+    const banner = document.createElement('div');
+    banner.style.cssText = 'position:fixed;top:60px;right:20px;z-index:9999;background:#001a0a;border:1px solid #00ff88;color:#00ff88;padding:12px 20px;borderRadius:8px;fontFamily:monospace;fontSize:12px;';
+    banner.textContent = '✅ E8 Auto-Detect complete — review suggested levels below';
+    document.body.appendChild(banner);
+    setTimeout(()=>banner.remove(), 4000);
+  };
+
   // ── Finding explain tooltips ──────────────────────────────
   const FINDING_TIPS = {
     '22': { port:'22', service:'SSH', risk:'Brute force, credential stuffing', fix:'Disable password auth — use SSH keys only. Restrict to known IPs via firewall.', asd:'Essential Eight: Patch Applications — keep OpenSSH updated' },
@@ -1723,10 +1792,10 @@ export default function App() {
         </div>
       )}
 
-      {/* REPORT PANEL */}
+      {/* REPORT PANEL — full-screen overlay */}
       {showReport && (
-        <div style={{background:BG2,borderTop:`2px solid #7c4dff`,padding:24,overflowY:'auto',flex:1}}>
-          <div style={{maxWidth:960,margin:'0 auto'}}>
+        <div style={{position:'fixed',inset:0,background:BG2,zIndex:500,overflowY:'auto',display:'flex',flexDirection:'column'}}>
+          <div style={{maxWidth:1100,margin:'0 auto',padding:'24px 24px 40px'}}>
             {/* Header row */}
             <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',marginBottom:20,flexWrap:'wrap',gap:12}}>
               <div style={{display:'flex',alignItems:'center',gap:14}}>
@@ -1740,8 +1809,9 @@ export default function App() {
               </div>
               <div style={{display:'flex',gap:8}}>
                 <button onClick={()=>setShowE8(!showE8)} style={{background:showE8?'rgba(255,170,0,.15)':'transparent',border:`1px solid ${showE8?'#ffaa00':'#334455'}`,color:showE8?'#ffaa00':'#445566',padding:'8px 14px',borderRadius:6,cursor:'pointer',fontSize:11,fontFamily:'monospace'}}>🇦🇺 ASD E8</button>
+                <button onClick={()=>runE8AutoDetect()} style={{background:'rgba(0,255,136,.08)',border:'1px solid #00ff8844',color:'#00ff88',padding:'8px 14px',borderRadius:6,cursor:'pointer',fontSize:11,fontFamily:'monospace',display:'flex',alignItems:'center',gap:6}}>🔍 AUTO-DETECT E8</button>
                 <button onClick={()=>setShowRiskMatrix(!showRiskMatrix)} style={{background:showRiskMatrix?'rgba(0,207,255,.12)':'transparent',border:`1px solid ${showRiskMatrix?'#00cfff':'#334455'}`,color:showRiskMatrix?'#00cfff':'#445566',padding:'8px 14px',borderRadius:6,cursor:'pointer',fontSize:11,fontFamily:'monospace'}}>📊 RISK MATRIX</button>
-                <button onClick={()=>downloadReport(reportFindings,engagementDetails)}
+                <button onClick={()=>downloadReport(reportFindings,engagementDetails,e8Assessment)}
                   style={{background:'linear-gradient(135deg,#7c4dff,#b39ddb)',border:'none',color:'#fff',padding:'8px 18px',borderRadius:6,cursor:'pointer',fontSize:12,fontWeight:700,letterSpacing:1}}>⬇ DOWNLOAD</button>
               </div>
             </div>

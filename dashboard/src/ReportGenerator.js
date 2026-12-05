@@ -1,7 +1,26 @@
 // ReportGenerator.js — Hermes Cyber Suite
 // Generates a professional pentest report as a downloadable HTML file
 
-export function generateReport(findings, engagementDetails) {
+const ASD_E8_META = {
+  patch_app:    { label:'Patch Applications',              icon:'🔄' },
+  patch_os:     { label:'Patch Operating Systems',         icon:'🖥️' },
+  mfa:          { label:'Multi-Factor Authentication',     icon:'🔐' },
+  restrict_adm: { label:'Restrict Admin Privileges',       icon:'🛡️' },
+  app_control:  { label:'Application Control',             icon:'⚙️' },
+  macro:        { label:'Restrict Office Macros',          icon:'📄' },
+  user_app_hard:{ label:'User Application Hardening',      icon:'🔒' },
+  backups:      { label:'Regular Backups',                 icon:'💾' },
+};
+
+const E8_LEVEL_COLOR = {
+  'N/A':    '#334455',
+  'Level 0':'#ff4466',
+  'Level 1':'#ff8800',
+  'Level 2':'#ffd740',
+  'Level 3':'#00ff88',
+};
+
+export function generateReport(findings, engagementDetails, e8Assessment) {
   const now = new Date();
   const dateStr = now.toISOString().split('T')[0];
   const timeStr = now.toUTCString();
@@ -235,6 +254,36 @@ export function generateReport(findings, engagementDetails) {
     <p><strong>Hermes Cyber Suite</strong> is MIT Licensed. Unauthorized penetration testing is illegal under the Australian Criminal Code Act 1995, US CFAA, UK Computer Misuse Act 1990, and equivalent laws worldwide.</p>
   </section>
 
+  <!-- ASD ESSENTIAL EIGHT -->
+  ${e8Assessment ? `
+  <section>
+    <h2>05 — ASD Essential Eight Maturity Assessment</h2>
+    <p>The Australian Signals Directorate (ASD) Essential Eight is a prioritised set of mitigation strategies to protect against cyber attacks. Maturity levels range from Level 0 (not implemented) to Level 3 (fully implemented and independently verified). Reference: <a href="https://www.asd.gov.au/essential-eight" style="color:#7c4dff">asd.gov.au/essential-eight</a></p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px;margin-top:20px">
+    ${Object.entries(ASD_E8_META).map(([id, meta]) => {
+      const item = e8Assessment[id] || { level:'N/A', notes:'' };
+      const col = E8_LEVEL_COLOR[item.level] || '#334455';
+      return `<div style="background:#07090f;border:1px solid #1a2840;border-left:4px solid ${col};border-radius:8px;padding:16px">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+          <div style="font-size:13px;color:#c8d8e8;font-weight:700">${meta.icon} ${escHtml(meta.label)}</div>
+          <span style="background:${col}22;color:${col};border:1px solid ${col}44;padding:3px 10px;border-radius:4px;font-size:11px;font-family:monospace;font-weight:700">${escHtml(item.level)}</span>
+        </div>
+        ${item.notes ? `<div style="font-size:11px;color:#445566;line-height:1.6">${escHtml(item.notes)}</div>` : ''}
+      </div>`;
+    }).join('')}
+    </div>
+    <div style="margin-top:20px;padding:16px;background:#07090f;border:1px solid #1a2840;border-radius:8px">
+      <div style="font-size:11px;color:#b39ddb;font-weight:700;margin-bottom:12px;letter-spacing:2px">MATURITY SUMMARY</div>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        ${['N/A','Level 0','Level 1','Level 2','Level 3'].map(lvl => {
+          const count = Object.values(e8Assessment).filter(v => v.level === lvl).length;
+          const col = E8_LEVEL_COLOR[lvl];
+          return `<div style="text-align:center;min-width:70px"><div style="font-size:22px;font-weight:700;color:${col}">${count}</div><div style="font-size:9px;color:#445566;letter-spacing:1px">${escHtml(lvl)}</div></div>`;
+        }).join('')}
+      </div>
+    </div>
+  </section>` : ''}
+
 </main>
 
 <footer>
@@ -258,8 +307,8 @@ function escHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
-export function downloadReport(findings, engagementDetails) {
-  const html = generateReport(findings, engagementDetails);
+export function downloadReport(findings, engagementDetails, e8Assessment) {
+  const html = generateReport(findings, engagementDetails, e8Assessment);
   const blob = new Blob([html], { type: 'text/html' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
