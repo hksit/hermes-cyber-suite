@@ -240,16 +240,38 @@ export default function SandboxManager({ onClose }) {
     </div>
   );
 
+  const CopyCmd = ({ cmd }) => {
+    const [copied, setCopied] = useState(false);
+    const copy = () => {
+      navigator.clipboard?.writeText(cmd).catch(() => {});
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    };
+    return (
+      <div style={{ marginBottom:8 }}>
+        <div style={{ display:'flex', alignItems:'center', gap:6, background:'#0a0500', border:`1px solid #ffd74044`, borderRadius:6, padding:'8px 10px', marginBottom:4 }}>
+          <span style={{ color:'#ffd740', fontSize:10, fontFamily:'monospace', flex:1, wordBreak:'break-all' }}>{cmd}</span>
+          <button onClick={copy} style={{
+            flexShrink:0, padding:'4px 10px', background: copied ? '#003310' : '#1a0f00',
+            border:`1px solid ${copied ? GREEN : ORANGE}`, color: copied ? GREEN : ORANGE,
+            borderRadius:4, cursor:'pointer', fontSize:10, fontFamily:'monospace', fontWeight:700, whiteSpace:'nowrap',
+          }}>
+            {copied ? '✓ Copied!' : '📋 Copy'}
+          </button>
+        </div>
+        <div style={{ fontSize:9, color:'#445566', paddingLeft:2 }}>Paste in terminal → fixes everything</div>
+      </div>
+    );
+  };
+
   const FixBtn = ({ fix }) => {
     const busy = fixRunning === fix.endpoint;
     if (fix.manual) {
       return (
-        <button onClick={() => { navigator.clipboard?.writeText(fix.manual).catch(()=>{}); }}
-          style={{ width:'100%', padding:'10px 14px', background:'#1a0a00', border:`1px solid ${fix.color}66`, color:fix.color, borderRadius:6, cursor:'pointer', fontSize:11, fontFamily:'monospace', textAlign:'left', marginBottom:6 }}>
-          <div style={{ fontWeight:700 }}>{fix.label}</div>
-          <div style={{ color:'#ffd740', fontSize:10, marginTop:3, wordBreak:'break-all' }}>{fix.manual}</div>
-          <div style={{ color:'#445566', fontSize:9, marginTop:2 }}>Click to copy → paste in terminal</div>
-        </button>
+        <div style={{ marginBottom:6 }}>
+          <div style={{ fontSize:10, color:fix.color, fontWeight:700, marginBottom:5 }}>{fix.label}</div>
+          <CopyCmd cmd={fix.manual} />
+        </div>
       );
     }
     return (
@@ -482,8 +504,8 @@ export default function SandboxManager({ onClose }) {
                             <div>
                               <div style={{ color:p.severity==='critical'?RED:ORANGE, fontSize:11 }}>{p.text}</div>
                               {p.severity==='critical' && !diag.setupApi && (
-                                <div style={{ color:'#445566', fontSize:10, marginTop:3 }}>
-                                  → Run <span style={{ color:'#ffd740' }}>sudo bash ~/hermes-cyber-suite/install.sh</span> in terminal once to fix
+                                <div style={{ marginTop:6 }}>
+                                  <CopyCmd cmd="sudo bash ~/hermes-cyber-suite/install.sh" />
                                 </div>
                               )}
                               {p.severity==='critical' && diag.setupApi && (
