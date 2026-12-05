@@ -10,6 +10,7 @@ import SandboxManager from './SandboxManager';
 import HelpManual from './HelpManual';
 import ToolLauncher from './ToolLauncher';
 import CommandLibrary from './CommandLibrary';
+import PentestPipeline from './PentestPipeline';
 
 const TOOLS = [
   { id: 'hermes',     name: 'Hermes Agent',    icon: '🧠', cat: 'CORE',    color: '#00ff88', desc: 'Self-improving AI agent by Nous Research' },
@@ -1223,7 +1224,8 @@ export default function App() {
               {id:'jobs',    label:'📋 JOB QUEUE',    badge: jobs.length > 0 ? jobs.length : null },
               {id:'launcher',label:'⚡ COMMANDS',      badge: null },
               {id:'results', label:'📊 RESULTS',       badge: scanResults.length>0?scanResults.length:null },
-              {id:'ai',      label:'🧠 AI ASSISTANT', badge: aiPrompt?'●':null },
+              {id:'ai',       label:'🧠 AI ASSISTANT', badge: aiPrompt?'●':null },
+              {id:'pipeline', label:'🤖 PENTEST AI',   badge: null },
             ].map(tab=>(
               <button key={tab.id} onClick={()=>{setWorkTab(tab.id); if(!activeTool) setActiveTool(null);}} style={{
                 flex:1, padding:'8px 4px', background:'transparent',
@@ -2041,6 +2043,13 @@ export default function App() {
                 externalPrompt={aiPrompt}
                 onExternalPromptConsumed={()=>setAiPrompt(null)}
               />
+            </div>
+          )}
+
+          {/* ── PENTEST PIPELINE TAB ── */}
+          {!activeTool && workTab==='pipeline' && (
+            <div style={{flex:1,overflowY:'auto',display:'flex',flexDirection:'column'}}>
+              <PentestPipeline onOpenSettings={()=>setShowAISettings(true)} />
             </div>
           )}
         </div>{/* end work area */}
