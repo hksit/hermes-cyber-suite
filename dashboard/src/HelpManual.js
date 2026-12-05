@@ -62,6 +62,169 @@ const Step = ({n,title,children}) => (
   </div>
 );
 
+// ── OS-tabbed command block helper ──────────────────────────
+const CmdBlock = ({ lines }) => (
+  <div style={{background:'#000',border:`1px solid #1a2840`,borderRadius:4,padding:'10px 14px',marginTop:6,fontFamily:'monospace',fontSize:10,lineHeight:1.9}}>
+    {lines.map((l,i) => (
+      <div key={i} style={{color: l.startsWith('#') ? '#445566' : GREEN, whiteSpace:'pre-wrap', wordBreak:'break-all'}}>{l}</div>
+    ))}
+  </div>
+);
+
+const OS_CMDS = {
+  patch_app: {
+    win:   ['# Check pending Windows app updates (winget)','winget upgrade --include-unknown','','# Check specific app version','winget show <AppName>','','# Update everything','winget upgrade --all --include-unknown'],
+    linux: ['# Check all upgradable packages (Debian/Ubuntu/Kali)','apt list --upgradable 2>/dev/null','','# Count pending updates','apt list --upgradable 2>/dev/null | wc -l','','# Update all packages','sudo apt update && sudo apt upgrade -y','','# Check kernel version','uname -r'],
+    mac:   ['# Check pending macOS/App Store updates','softwareupdate -l','','# Install all available updates','sudo softwareupdate -ia','','# Check Homebrew outdated packages','brew outdated','','# Update Homebrew packages','brew upgrade'],
+  },
+  patch_os: {
+    win:   ['# Check Windows version and build','winver','','# Check OS info in PowerShell','systeminfo | findstr /B /C:"OS Name" /C:"OS Version"','','# List installed Windows updates (last 10)','Get-HotFix | Sort-Object InstalledOn -Descending | Select-Object -First 10','','# Check Windows Update status','(New-Object -ComObject Microsoft.Update.AutoUpdate).Settings'],
+    linux: ['# Check OS name and version','cat /etc/os-release','','# Check kernel version','uname -r','','# Check system uptime','uptime','','# Check pending security updates','sudo apt list --upgradable 2>/dev/null | grep -i security','','# Check last update time','stat /var/lib/dpkg/lock-frontend | grep Modify'],
+    mac:   ['# Check macOS version','sw_vers','','# Check system uptime','uptime','','# Check pending OS updates','softwareupdate -l','','# Install macOS updates','sudo softwareupdate -ia --restart'],
+  },
+  mfa: {
+    win:   ['# Check if MFA is enforced (Azure AD — requires AzureAD module)','Get-MsolUser -UserPrincipalName user@domain.com | Select-Object StrongAuthenticationRequirements','','# Check local accounts (no built-in MFA for local)','Get-LocalUser | Select-Object Name,PasswordRequired','','# Check RDP / NLA settings','Get-ItemProperty "HKLM:\\SYSTEM\\CurrentControlSet\\Control\\Terminal Server\\WinStations\\RDP-Tcp" -Name UserAuthentication'],
+    linux: ['# Check if PAM MFA module is installed','ls /lib/x86_64-linux-gnu/security/ | grep google','','# Check PAM SSH config for MFA','cat /etc/pam.d/sshd | grep auth','','# Check SSH config for keyboard-interactive (MFA)','grep -E "ChallengeResponseAuthentication|AuthenticationMethods" /etc/ssh/sshd_config','','# Check if Google Authenticator is configured','ls ~/.google_authenticator 2>/dev/null && echo "MFA configured" || echo "No MFA"'],
+    mac:   ['# Check if Touch ID / MFA is enabled for sudo','cat /etc/pam.d/sudo | grep pam_tid','','# Check SSH MFA settings','grep -E "ChallengeResponseAuthentication|AuthenticationMethods" /etc/ssh/sshd_config','','# Note: macOS MFA for accounts managed via MDM (Jamf, Mosyle)','# Check MDM enrolment','profiles status -type enrollment'],
+  },
+  restrict_adm: {
+    win:   ['# List all local administrators','Get-LocalGroupMember -Group "Administrators"','','# Check if current user is admin','([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)','','# List domain admin members','net group "Domain Admins" /domain','','# Check recent admin logons (Event ID 4672)','Get-WinEvent -FilterHashtable @{LogName="Security";Id=4672} | Select-Object -First 10'],
+    linux: ['# List sudoers (users with sudo rights)','cat /etc/sudoers','sudo cat /etc/sudoers.d/*','','# List users in sudo group','getent group sudo','','# Check recent root/sudo usage','last root | head -20','','# Check auth log for sudo','grep sudo /var/log/auth.log | tail -20'],
+    mac:   ['# List admin users on macOS','dscl . -read /Groups/admin GroupMembership','','# Check if current user is admin','groups $(whoami) | grep -w admin','','# Check recent sudo usage','log show --predicate \'process == "sudo"\' --last 1h','','# List all users','dscl . -list /Users | grep -v "^_"'],
+  },
+  app_control: {
+    win:   ['# Check AppLocker policy','Get-AppLockerPolicy -Effective | Format-List','','# Check Windows Defender Application Control (WDAC)','Get-CIPolicy -FilePath "C:\\Windows\\System32\\CodeIntegrity\\SIPolicy.p7b"','','# Check Software Restriction Policies','Get-ItemProperty "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\Safer\\CodeIdentifiers"','','# List running processes with their path','Get-Process | Select-Object Name,Path | Sort-Object Name'],
+    linux: ['# Check AppArmor status','sudo aa-status','','# Check SELinux status','sestatus 2>/dev/null || echo "SELinux not installed"','','# Find SUID binaries (can run as root)','find / -perm -4000 -type f 2>/dev/null','','# Check snap confinement','snap list 2>/dev/null','','# List installed packages','dpkg -l | wc -l'],
+    mac:   ['# Check Gatekeeper status (Application Control)','spctl --status','','# Check System Integrity Protection (SIP)','csrutil status','','# Check XProtect status','system_profiler SPInstallHistoryDataType | grep -A2 XProtect','','# List quarantined files','ls -la ~/Downloads | grep -i quarantine','','# Check code-signed apps','codesign --verify --deep --strict /Applications/YourApp.app'],
+  },
+  macro: {
+    win:   ['# Check Office macro registry setting (VBAWarnings)','# 1=Enable all, 2=Disable with notification, 3=Disable except signed, 4=Disable all','Get-ItemProperty "HKCU:\\Software\\Microsoft\\Office\\16.0\\Word\\Security" -Name VBAWarnings','Get-ItemProperty "HKCU:\\Software\\Microsoft\\Office\\16.0\\Excel\\Security" -Name VBAWarnings','','# Check Group Policy macro setting (should override user setting)','Get-ItemProperty "HKLM:\\Software\\Policies\\Microsoft\\Office\\16.0\\Word\\Security" -Name VBAWarnings'],
+    linux: ['# Check LibreOffice macro security level','cat ~/.config/libreoffice/4/user/registrymodifications.xcu | grep -A3 MacroSecurityLevel','','# Check if LibreOffice is running','ps aux | grep -i libreoffice','','# Check org-level LibreOffice config (admin-set)','cat /etc/libreoffice/registrymodifications.xcu 2>/dev/null | grep -A3 Macro'],
+    mac:   ['# Check Office macro settings (macOS Office 365)','defaults read com.microsoft.Word | grep -i macro','defaults read com.microsoft.Excel | grep -i macro','','# Check via MDM profile','profiles show | grep -i macro','','# Check if Office is installed','ls /Applications/ | grep -i microsoft'],
+  },
+  user_app_hard: {
+    win:   ['# Check Firefox enterprise policy','Get-ItemProperty "HKLM:\\SOFTWARE\\Policies\\Mozilla\\Firefox" 2>$null','','# Check Chrome enterprise policy','Get-ItemProperty "HKLM:\\SOFTWARE\\Policies\\Google\\Chrome" 2>$null','','# Check if Flash is installed','Get-ItemProperty "HKLM:\\SOFTWARE\\Macromedia\\FlashPlayer" 2>$null','','# Check Edge policy','Get-ItemProperty "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Edge" 2>$null','','# Check Windows Defender SmartScreen','Get-ItemProperty "HKLM:\\SOFTWARE\\Policies\\Microsoft\\Windows\\System" -Name EnableSmartScreen'],
+    linux: ['# Check Firefox policy file','cat /etc/firefox/policies/policies.json 2>/dev/null','ls /etc/firefox/policies/ 2>/dev/null','','# Check Chrome policy','cat /etc/opt/chrome/policies/managed/*.json 2>/dev/null','ls /etc/opt/chrome/policies/managed/ 2>/dev/null','','# Check if Flash plugin exists','find / -name "libflashplayer.so" 2>/dev/null','find / -name "flash" -type f 2>/dev/null','','# Check Java installation','java -version 2>&1'],
+    mac:   ['# Check Firefox policy (macOS)','cat /Library/Application\\ Support/Mozilla/policies/policies.json 2>/dev/null','','# Check Chrome managed policies','defaults read com.google.Chrome 2>/dev/null | grep -i block','','# Check if Flash is installed','find /Library -name "Flash*" 2>/dev/null','find ~/Library -name "Flash*" 2>/dev/null','','# Check Safari settings via MDM','profiles show | grep -i safari'],
+  },
+  backups: {
+    win:   ['# Check Windows Backup / File History','Get-WBJob -Previous 1','','# Check VSS shadow copies','vssadmin list shadows','','# Check scheduled backup tasks','Get-ScheduledTask | Where-Object {$_.TaskName -like "*backup*"} | Select-Object TaskName,State','','# Check backup destination','Get-WBBackupTarget','','# List recent backup events (Event ID 4098/4099)','Get-WinEvent -FilterHashtable @{LogName="Application";Source="Microsoft-Windows-Backup"} | Select-Object -First 5'],
+    linux: ['# Check cron backup jobs','crontab -l 2>/dev/null','sudo crontab -l 2>/dev/null','cat /etc/crontab','ls /etc/cron.daily/ /etc/cron.weekly/ 2>/dev/null','','# Check systemd backup timers','systemctl list-timers | grep -i backup','','# Check mounted backup drives','df -h | grep -v tmpfs','mount | grep backup','','# Find recently modified backup files','find /backup /mnt /media -name "*.tar*" -newer /tmp -type f 2>/dev/null | head -10'],
+    mac:   ['# Check Time Machine status','tmutil status','','# List Time Machine snapshots','tmutil listbackups 2>/dev/null | head -10','','# Check last backup time','tmutil latestbackup','','# Check Time Machine destination','tmutil destinationinfo','','# Verify Time Machine is on','defaults read /Library/Preferences/com.apple.TimeMachine.plist AutoBackup'],
+  },
+};
+
+const CTRL_META = [
+  { id:'patch_app',    num:1, color:ORANGE, label:'Patch Applications',         icon:'🔄', what:'Keep all apps updated within 48 hours of a critical patch.' },
+  { id:'patch_os',     num:2, color:ORANGE, label:'Patch Operating Systems',    icon:'🖥️', what:'Keep OS patched. No end-of-life OS allowed anywhere.' },
+  { id:'mfa',          num:3, color:CYAN,   label:'Multi-Factor Authentication',icon:'🔐', what:'MFA on all remote access — VPN, email, admin portals.' },
+  { id:'restrict_adm', num:4, color:RED,    label:'Restrict Admin Privileges',  icon:'🛡️', what:'Admins use a separate account for admin tasks only. No browsing.' },
+  { id:'app_control',  num:5, color:GREEN,  label:'Application Control',        icon:'⚙️', what:'Only approved, signed software can run. Unsigned = blocked.' },
+  { id:'macro',        num:6, color:ORANGE, label:'Configure Office Macros',    icon:'📄', what:'Macros blocked or only signed macros from trusted sources.' },
+  { id:'user_app_hard',num:7, color:CYAN,   label:'User Application Hardening', icon:'🔒', what:'Browsers hardened: Flash off, JS restricted, PDF sandboxed.' },
+  { id:'backups',      num:8, color:GREEN,  label:'Regular Backups',            icon:'💾', what:'Daily backups stored offline. Restore tested quarterly. RTO < 1h.' },
+];
+
+function AsdE8Guide() {
+  const [osTab, setOsTab] = React.useState('linux');
+  const [openCtrl, setOpenCtrl] = React.useState(null);
+
+  const tabStyle = (t) => ({
+    padding:'5px 16px', fontSize:11, fontWeight:700, cursor:'pointer', borderRadius:4,
+    border: osTab===t ? `1px solid ${CYAN}` : `1px solid #1a2840`,
+    background: osTab===t ? CYAN+'22' : 'transparent',
+    color: osTab===t ? CYAN : '#445566',
+    transition:'all .15s',
+  });
+
+  return (
+    <div id="help-asd">
+      <SectionHead icon="🇦🇺" title="ASD Essential Eight Guide" sub="Australia's mandatory cybersecurity framework — verification commands by OS" />
+
+      <p style={{fontSize:11,color:'#778899',lineHeight:1.9,marginBottom:16}}>
+        The <strong style={{color:ORANGE}}>ASD Essential Eight</strong> is published by the Australian Signals Directorate.
+        It lists the 8 most effective controls to protect against cyber attacks.
+        All Australian Government agencies must comply. TAFE cybersecurity courses assess students against this framework.
+        Select your OS below, then expand each control to see the exact commands you need.
+      </p>
+
+      {/* OS TAB SWITCHER */}
+      <div style={{display:'flex',gap:8,marginBottom:20,padding:'10px 14px',background:'#07090f',borderRadius:6,border:`1px solid #1a2840`,alignItems:'center'}}>
+        <span style={{fontSize:10,color:'#445566',marginRight:4}}>Your OS:</span>
+        <button style={tabStyle('win')}   onClick={()=>setOsTab('win')}>  🪟 Windows</button>
+        <button style={tabStyle('linux')} onClick={()=>setOsTab('linux')}>🐧 Linux / Kali</button>
+        <button style={tabStyle('mac')}   onClick={()=>setOsTab('mac')}>  🍎 macOS</button>
+        <span style={{marginLeft:'auto',fontSize:9,color:'#445566'}}>
+          {osTab==='win' && 'PowerShell commands — run as Administrator'}
+          {osTab==='linux' && 'Bash commands — Kali / Ubuntu / Debian'}
+          {osTab==='mac' && 'Terminal commands — macOS (Apple Silicon or Intel)'}
+        </span>
+      </div>
+
+      {/* CONTROL ACCORDIONS */}
+      {CTRL_META.map(ctrl => {
+        const isOpen = openCtrl === ctrl.id;
+        const cmds = OS_CMDS[ctrl.id][osTab] || [];
+        return (
+          <div key={ctrl.id} style={{marginBottom:6,border:`1px solid ${isOpen ? ctrl.color+'66' : '#1a2840'}`,borderRadius:6,overflow:'hidden',transition:'border .2s'}}>
+            {/* Header row */}
+            <div
+              onClick={()=>setOpenCtrl(isOpen ? null : ctrl.id)}
+              style={{display:'flex',alignItems:'center',gap:12,padding:'10px 14px',cursor:'pointer',background: isOpen ? ctrl.color+'11' : 'transparent',userSelect:'none'}}
+            >
+              <span style={{fontSize:16}}>{ctrl.icon}</span>
+              <span style={{minWidth:22,fontSize:10,color:'#445566',fontFamily:'monospace'}}>E{ctrl.num}</span>
+              <span style={{flex:1,fontSize:12,color:ctrl.color,fontWeight:700}}>{ctrl.label}</span>
+              <span style={{fontSize:10,color:'#445566',flex:2,display:'none'}}>{ctrl.what}</span>
+              <span style={{fontSize:9,color:'#445566',marginLeft:'auto'}}>{isOpen?'▲ hide':'▼ show commands'}</span>
+            </div>
+            {/* Command body */}
+            {isOpen && (
+              <div style={{padding:'0 14px 14px',borderTop:`1px solid #1a2840`}}>
+                <p style={{fontSize:10,color:'#778899',marginTop:10,marginBottom:6}}>{ctrl.what}</p>
+                <div style={{display:'flex',gap:6,marginBottom:6}}>
+                  {osTab==='win'   && <span style={{fontSize:9,background:'#1a1240',color:'#9c8aff',border:'1px solid #3a2880',padding:'2px 8px',borderRadius:3}}>⚡ PowerShell — run as Administrator</span>}
+                  {osTab==='linux' && <span style={{fontSize:9,background:'#001a0d',color:GREEN,border:`1px solid ${GREEN}44`,padding:'2px 8px',borderRadius:3}}>🐧 Bash — works on Kali / Ubuntu / Debian</span>}
+                  {osTab==='mac'   && <span style={{fontSize:9,background:'#1a0d00',color:ORANGE,border:`1px solid ${ORANGE}44`,padding:'2px 8px',borderRadius:3}}>🍎 macOS Terminal</span>}
+                </div>
+                <CmdBlock lines={cmds} />
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {/* LEVEL SUMMARY TABLE */}
+      <H2>Maturity Levels at a glance</H2>
+      {note('Level 3 is the gold standard. It means a control is not just configured — it is enforced automatically, logged, and tested by an independent person.')}
+      <Table
+        headers={['Level','Meaning','Example evidence']}
+        rows={[
+          [tag(RED,'Level 0'),'Not implemented — the control does not exist','No antivirus, no updates, no backups'],
+          [tag(ORANGE,'Level 1'),'Partially done — manual or inconsistent','Updates applied eventually, no schedule'],
+          [tag('#ffd740','Level 2'),'Mostly automated — some gaps remain','Auto-updates on, but exceptions allowed'],
+          [tag(GREEN,'Level 3'),'Fully automated, logged, independently verified','Vuln scanner confirms zero critical gaps; logs reviewed'],
+        ]}
+      />
+
+      <H2>Level 3 — Specific requirements per control</H2>
+      <Table
+        headers={['Control','Level 3 requirement']}
+        rows={[
+          ['🔄 Patch Applications','Critical patches within 48 h. Vulnerability scanner confirms zero critical unpatched apps.'],
+          ['🖥️ Patch OS','OS patches within 48 h. No unsupported OS version anywhere on network.'],
+          ['🔐 MFA','MFA on ALL accounts including service accounts. Hardware key (YubiKey) or OTP app.'],
+          ['🛡️ Restrict Admin','Just-in-time (JIT) access — no standing admin. All admin actions logged and reviewed.'],
+          ['⚙️ Application Control','All executables signed by trusted publisher. Unsigned = blocked + alerted. Logs reviewed.'],
+          ['📄 Office Macros','All macros blocked org-wide by Group Policy. Signed macros from managed CA only.'],
+          ['🔒 App Hardening','All browsers managed by policy. No unapproved plugins. Web filtering enforced.'],
+          ['💾 Backups','Offline backup (not network-reachable). Restore tested quarterly. RTO < 1 hour.'],
+        ]}
+      />
+    </div>
+  );
+}
+
 // ─────────────────────────────────────────────────────────────
 export default function HelpManual({ onClose }) {
   const [activeSection, setActiveSection] = React.useState('overview');
@@ -467,47 +630,7 @@ export default function HelpManual({ onClose }) {
           </div>
 
           {/* ── ASD E8 GUIDE ─────────────────────────────────── */}
-          <div id="help-asd">
-            <SectionHead icon="🇦🇺" title="ASD Essential Eight Guide" sub="Australia's mandatory cybersecurity framework — explained simply" />
-
-            <p style={{fontSize:11,color:'#778899',lineHeight:1.9,marginBottom:12}}>
-              The <strong style={{color:ORANGE}}>ASD Essential Eight</strong> is published by the Australian Signals Directorate.
-              It lists the 8 most effective security controls to protect against common cyber attacks.
-              All Australian Government agencies must comply. TAFE cybersecurity courses assess students against this framework.
-            </p>
-
-            <H2>The 8 Controls — What They Mean</H2>
-            <Table
-              headers={['#','Control','What it means in plain English','How to verify']}
-              rows={[
-                ['1',tag(ORANGE,'Patch Applications'),'Keep all apps (browser, Office, Adobe) updated within 48 hours of a critical patch release.','Run: apt list --upgradable | winget upgrade --dry-run'],
-                ['2',tag(ORANGE,'Patch Operating Systems'),'Keep Windows/Linux/macOS updated. No end-of-life OS allowed.','Run: uname -r | systeminfo | winver'],
-                ['3',tag(CYAN,'Multi-Factor Authentication'),'MFA on all remote access (VPN, email, admin portals). Not just passwords.','Check PAM config | Azure AD MFA policy'],
-                ['4',tag(RED,'Restrict Admin Privileges'),'Admins have a separate account just for admin tasks. No web browsing or email from an admin account.','Check sudoers | local admin group members'],
-                ['5',tag(GREEN,'Application Control'),'Only approved software can run. Unsigned executables are blocked.','aa-status | AppLocker policy | WDAC'],
-                ['6',tag(ORANGE,'Configure Office Macros'),'Office macros are blocked or only signed macros from trusted sources are allowed.','Registry check: VBAWarnings = 4 | LibreOffice macro level'],
-                ['7',tag(CYAN,'User Application Hardening'),'Browsers are hardened: Flash removed, JavaScript restricted, ads blocked, PDF sandboxed.','Check browser policies | find libflashplayer'],
-                ['8',tag(GREEN,'Regular Backups'),'Daily backups stored offline or offsite. Restore tested quarterly. Restore time under 1 hour.','crontab -l | vssadmin list shadows | systemctl list-timers'],
-              ]}
-            />
-
-            <H2>Level 3 — What independently verified means</H2>
-            {note('Level 3 is the gold standard. It means a control is not just configured — it is enforced automatically, logged, and tested by an independent person (not the person who set it up).')}
-
-            <Table
-              headers={['Control','Level 3 specific requirement']}
-              rows={[
-                ['Patch Applications','Critical patches applied within 48 hours (not 2 weeks). Vulnerability scanner confirms zero critical unpatched apps.'],
-                ['Patch OS','OS patches within 48 hours. No unsupported OS version anywhere on the network.'],
-                ['MFA','MFA on ALL accounts including service accounts and local admin. Hardware key (YubiKey) or app-based OTP.'],
-                ['Restrict Admin','Just-in-time (JIT) admin access — no standing admin. Admin actions are logged and reviewed.'],
-                ['Application Control','All executables signed by a trusted publisher. Unsigned code = blocked + alerted. Logs reviewed regularly.'],
-                ['Office Macros','All macros blocked org-wide by Group Policy. No exceptions. Signed macros from a managed certificate authority only.'],
-                ['App Hardening','All browsers managed by policy. No plugins except approved list. Web filtering enforced.'],
-                ['Backups','Offline backup (not reachable from the network). Restore tested quarterly with documented results. RTO < 1 hour.'],
-              ]}
-            />
-          </div>
+          <AsdE8Guide />
 
           {/* ── GLOSSARY ─────────────────────────────────────── */}
           <div id="help-glossary">
