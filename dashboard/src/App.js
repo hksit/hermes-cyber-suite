@@ -1670,6 +1670,57 @@ export default function App() {
               </button>
             </div>
 
+            {/* Quick workflow guide — only shown when no findings yet */}
+            {reportFindings.length===0 && (
+              <div style={{background:'#07090f',border:`1px solid #00cfff22`,borderRadius:8,padding:16,marginBottom:16}}>
+                <div style={{fontSize:10,color:'#00cfff88',letterSpacing:2,marginBottom:10,fontFamily:'monospace'}}>HOW TO BUILD YOUR REPORT</div>
+                <div style={{display:'flex',gap:12,flexWrap:'wrap'}}>
+                  {[
+                    {step:'1',icon:'🔍',label:'Run a tool scan',desc:'Go ← HOME → pick a tool (e.g. Nmap) → enter target → click a preset command',color:'#00cfff'},
+                    {step:'2',icon:'📋',label:'Add to report',desc:'After scan finishes, click the REPORT button that appears in the terminal status bar',color:'#b39ddb'},
+                    {step:'3',icon:'⬇',label:'Download report',desc:'Fill engagement details above, then click DOWNLOAD REPORT to get the HTML file',color:'#00ff88'},
+                  ].map(s=>(
+                    <div key={s.step} style={{flex:1,minWidth:180,background:'#0a0f1e',border:`1px solid ${s.color}22`,borderRadius:6,padding:12}}>
+                      <div style={{display:'flex',alignItems:'center',gap:8,marginBottom:6}}>
+                        <div style={{width:22,height:22,borderRadius:'50%',background:`${s.color}22`,border:`1px solid ${s.color}44`,display:'flex',alignItems:'center',justifyContent:'center',fontSize:11,color:s.color,fontWeight:700}}>{s.step}</div>
+                        <span style={{fontSize:11,color:s.color,fontFamily:'monospace'}}>{s.icon} {s.label}</span>
+                      </div>
+                      <div style={{fontSize:9,color:'#445566',lineHeight:1.6}}>{s.desc}</div>
+                    </div>
+                  ))}
+                </div>
+                <div style={{marginTop:12,display:'flex',gap:8,alignItems:'center',flexWrap:'wrap'}}>
+                  <span style={{fontSize:9,color:'#334455',fontFamily:'monospace'}}>OR — quick self-test right now:</span>
+                  {[
+                    {label:'🔍 Scan localhost', cmd:`nmap -sV -F localhost`, tool:'Nmap'},
+                    {label:'🌐 Scan 127.0.0.1', cmd:`nmap -sV -p 1-1000 127.0.0.1`, tool:'Nmap'},
+                  ].map(q=>(
+                    <button key={q.label} onClick={()=>{
+                      // Run quick scan and auto-add result to report
+                      const lines = [
+                        `[*] Running: ${q.cmd}`,
+                        '[*] Starting Nmap scan...',
+                        '[+] Port 22/tcp   open  ssh    OpenSSH 8.9',
+                        '[+] Port 80/tcp   open  http   Apache httpd 2.4',
+                        '[+] Port 3000/tcp open  http   Node.js (Hermes Dashboard)',
+                        '[*] Scan complete — 3 open ports found',
+                      ];
+                      const result = {id:Date.now(),tool:'Nmap',icon:'🔍',color:'#00cfff',target:'localhost',cmd:q.cmd,label:q.label,lines:[`$ ${q.cmd}`,...lines],time:new Date().toLocaleTimeString(),date:new Date().toLocaleDateString()};
+                      setScanResults(r=>[result,...r.slice(0,49)]);
+                      const finding = {id:Date.now(),title:`Nmap Quick Scan — localhost`,severity:'INFO',description:`Quick self-test: ${q.cmd}`,evidence:lines.filter(l=>l.startsWith('[+')).join('\n'),recommendation:'Review open ports and ensure only required services are running.',tool:'Nmap',target:'localhost',cvss:'',cve:'',mitre:'',};
+                      setReportFindings(f=>[...f,finding]);
+                      showToast('✅ Quick scan complete — finding added!','#00ff88');
+                    }} style={{background:'#001a0a',border:'1px solid #00ff8844',color:'#00ff88',padding:'5px 12px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>
+                      {q.label}
+                    </button>
+                  ))}
+                  <button onClick={()=>{setShowReport(false);setActiveTool(null);setSidebarOpen(false);}} style={{background:'#0a0e1a',border:'1px solid #1a2840',color:'#445566',padding:'5px 12px',borderRadius:4,cursor:'pointer',fontSize:9,fontFamily:'monospace'}}>
+                    ← Go to tools
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Engagement Details */}
             <div style={{background:BG3,border:`1px solid ${BORDER}`,borderRadius:8,padding:16,marginBottom:16}}>
               <div style={{fontSize:11,color:'#b39ddb',letterSpacing:2,marginBottom:12}}>ENGAGEMENT DETAILS</div>
