@@ -6,6 +6,7 @@ import AIProviderSettings from './AIProvider';
 import TelegramConnect, { sendTelegram, loadTelegramConfig, TG } from './TelegramConnect';
 import HelpFeedback from './HelpFeedback';
 import InstallGuide from './InstallGuide';
+import SandboxManager from './SandboxManager';
 import ToolLauncher from './ToolLauncher';
 import CommandLibrary from './CommandLibrary';
 
@@ -207,6 +208,7 @@ export default function App() {
   const [showHelp, setShowHelp] = useState(false);
   const [showInstall, setShowInstall] = useState(false);
   const [showThreatFeed, setShowThreatFeed] = useState(false);
+  const [showSandbox, setShowSandbox] = useState(false);
   const [aiPrompt, setAiPrompt] = useState(null);
   const [workTab, setWorkTab] = useState('jobs'); // 'jobs' | 'launcher' | 'ai'
   const [sidebarOpen, setSidebarOpen] = useState(false); // slide-out tool panel
@@ -619,6 +621,7 @@ export default function App() {
             {label:'AI Assistant', icon:'🧠', active:workTab==='ai', color:'#00ff88', onClick:()=>setWorkTab('ai')},
             {label:'AI Settings', icon:'⚙', active:false, color:'#445566', onClick:()=>setShowAISettings(true)},
             {label:tgCfg?.enabled?'Telegram ●':'Telegram', icon:'✈️', active:tgCfg?.enabled, color:'#2aabee', onClick:()=>setShowTelegram(true)},
+            {label:'Sandbox', icon:'🐳', active:showSandbox, color:'#00cfff', onClick:()=>setShowSandbox(true), showLabel:true},
             {label:'Install Guide', icon:'🚀', active:false, color:'#00cfff', onClick:()=>setShowInstall(true)},
             {label:'Help', icon:'💬', active:false, color:'#ffd740', onClick:()=>setShowHelp(true)},
             {label:updateState==='done'?'Up to date':updateState==='updating'?'Updating…':'Update', icon:updateState==='done'?'✅':updateState==='idle'?'🔄':updateState==='error'?'⚠️':'⟳', active:false, color:'#00cfff', onClick:runSystemUpdate, showLabel:true},
@@ -2003,6 +2006,8 @@ export default function App() {
       {showTelegram && <TelegramConnect onClose={()=>setShowTelegram(false)} />}
 
       {/* ── HELP & FEEDBACK MODAL ────────────────────────── */}
+      {showSandbox && <SandboxManager onClose={()=>setShowSandbox(false)} />}
+
       {showHelp && <HelpFeedback onClose={()=>setShowHelp(false)} />}
 
       {/* ── INSTALL GUIDE MODAL ──────────────────────────── */}
