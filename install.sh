@@ -157,19 +157,30 @@ done_hdr
 hdr "STEP 3 — npm dependencies"
 # ═══════════════════════════════════════════════════════════════════════
 
-# Install dashboard npm packages
+# Install dashboard npm packages and build production bundle
 if [ -f "$SCRIPT_DIR/dashboard/package.json" ]; then
-  if [ -d "$SCRIPT_DIR/dashboard/node_modules" ]; then
-    ok "Dashboard node_modules already installed"
-  else
+  if [ ! -d "$SCRIPT_DIR/dashboard/node_modules" ]; then
     run "Installing dashboard packages (npm install)..."
     if cd "$SCRIPT_DIR/dashboard" && sudo -u "$REAL_USER" npm install --silent 2>/dev/null; then
       ok "Dashboard packages installed"
-      cd "$SCRIPT_DIR"
     else
       warn "npm install had issues — dashboard may still work"
-      cd "$SCRIPT_DIR"
     fi
+    cd "$SCRIPT_DIR"
+  else
+    ok "Dashboard node_modules already installed"
+  fi
+  # Always build production bundle so 'serve' can start it instantly
+  if [ ! -d "$SCRIPT_DIR/dashboard/build" ]; then
+    run "Building dashboard production bundle (one-time, ~60s)..."
+    if cd "$SCRIPT_DIR/dashboard" && sudo -u "$REAL_USER" DISABLE_ESLINT_PLUGIN=true npm run build --silent 2>/dev/null; then
+      ok "Dashboard production build ready"
+    else
+      warn "Build had issues — will fall back to dev server"
+    fi
+    cd "$SCRIPT_DIR"
+  else
+    ok "Dashboard production build already exists"
   fi
 fi
 
