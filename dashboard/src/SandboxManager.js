@@ -242,24 +242,47 @@ export default function SandboxManager({ onClose }) {
 
   const CopyCmd = ({ cmd }) => {
     const [copied, setCopied] = useState(false);
+    const inputRef = useRef(null);
     const copy = () => {
-      navigator.clipboard?.writeText(cmd).catch(() => {});
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      // Try modern clipboard API first
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(cmd).then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2000);
+        }).catch(() => fallbackCopy());
+      } else {
+        fallbackCopy();
+      }
+    };
+    const fallbackCopy = () => {
+      // Select the input text so user can Ctrl+C
+      if (inputRef.current) {
+        inputRef.current.select();
+        inputRef.current.setSelectionRange(0, 99999);
+        try { document.execCommand('copy'); } catch(e) {}
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      }
     };
     return (
       <div style={{ marginBottom:8 }}>
-        <div style={{ display:'flex', alignItems:'center', gap:6, background:'#0a0500', border:`1px solid #ffd74044`, borderRadius:6, padding:'8px 10px', marginBottom:4 }}>
-          <span style={{ color:'#ffd740', fontSize:10, fontFamily:'monospace', flex:1, wordBreak:'break-all' }}>{cmd}</span>
+        <div style={{ display:'flex', alignItems:'center', gap:6, background:'#0a0500', border:`1px solid #ffd74044`, borderRadius:6, padding:'6px 8px', marginBottom:4 }}>
+          <input
+            ref={inputRef}
+            readOnly
+            value={cmd}
+            onClick={e => { e.target.select(); }}
+            style={{ color:'#ffd740', fontSize:10, fontFamily:'monospace', flex:1, background:'transparent', border:'none', outline:'none', cursor:'text', minWidth:0 }}
+          />
           <button onClick={copy} style={{
-            flexShrink:0, padding:'4px 10px', background: copied ? '#003310' : '#1a0f00',
+            flexShrink:0, padding:'5px 12px', background: copied ? '#003310' : '#1a0f00',
             border:`1px solid ${copied ? GREEN : ORANGE}`, color: copied ? GREEN : ORANGE,
             borderRadius:4, cursor:'pointer', fontSize:10, fontFamily:'monospace', fontWeight:700, whiteSpace:'nowrap',
           }}>
             {copied ? '✓ Copied!' : '📋 Copy'}
           </button>
         </div>
-        <div style={{ fontSize:9, color:'#445566', paddingLeft:2 }}>Paste in terminal → fixes everything</div>
+        <div style={{ fontSize:9, color:'#445566', paddingLeft:2 }}>Click Copy or click command to select → Ctrl+C</div>
       </div>
     );
   };
