@@ -373,9 +373,11 @@ export default function HelpManual({ onClose }) {
             {warn('Before you start: confirm you own or have written permission to test the target. The app will ask you to confirm this before any scan.')}
 
             <Step n={1} title="Open the app">
-              Start the dashboard on your Kali VPS or local machine:<br/>
-              {cmd('cd hermes-cyber-suite && npm start --prefix dashboard')}<br/>
-              Then open your browser to <strong style={{color:CYAN}}>http://localhost:3000</strong>
+              If this is your first time, run the installer once:<br/>
+              {cmd('sudo bash install.sh')}<br/>
+              Then every time you want to use Hermes:<br/>
+              {cmd('bash START.sh')}<br/>
+              Your browser opens automatically at <strong style={{color:CYAN}}>http://localhost:3000</strong>
             </Step>
 
             <Step n={2} title="Pick a tool from the left icon rail">
@@ -547,43 +549,75 @@ export default function HelpManual({ onClose }) {
             ]} />
 
             <H2>Starting the Sandbox</H2>
-            <Step n={1} title="Install Docker Desktop (Windows/Mac) or Docker Engine (Linux)">
-              Windows: Download from <strong style={{color:CYAN}}>docker.com/products/docker-desktop</strong><br/>
-              Kali Linux: {cmd('sudo apt install docker.io docker-compose -y')}
+            {good('The installer handles everything automatically. Just run sudo bash install.sh once — it installs Docker, builds the sandbox image, and configures all services.')}
+
+            <Step n={1} title="Run the installer (one time only)">
+              {cmd('sudo bash install.sh')}<br/>
+              This installs Docker, builds the Alpine sandbox image, and sets up all 3 APIs as systemd services that start automatically on every boot.
             </Step>
-            <Step n={2} title="Build the sandbox container (first time only)">
-              {cmd('cd hermes-cyber-suite/sandbox')}<br/>
-              {cmd('docker-compose up -d --build')}
+            <Step n={2} title="Start Hermes">
+              {cmd('bash START.sh')}<br/>
+              All APIs start automatically — including the Sandbox API on port 7788.
             </Step>
-            <Step n={3} title="Start the Sandbox API">
-              {cmd('node sandbox/sandbox-api.js')}<br/>
-              You should see: <span style={{color:GREEN}}>🔒 Hermes Sandbox API — http://127.0.0.1:7788</span>
-            </Step>
-            <Step n={4} title="In the app: click SANDBOX in the topbar">
+            <Step n={3} title="In the app: click SANDBOX in the topbar">
               The Sandbox Manager shows the container status. Click <strong style={{color:GREEN}}>▶ START SANDBOX</strong>
-              and use the Quick Scan buttons to run tools.
+              and use the Quick Scan buttons to run tools inside the safe container.
             </Step>
 
-            <H2>Starting the Local Check API (E8 Verification)</H2>
-            {note('The Local Check API runs safe read-only commands on your real host system to verify ASD E8 controls. It runs alongside (not inside) the Docker container.')}
-            {cmd('node sandbox/local-check-api.js')}
-            <div style={{fontSize:10,color:'#445566',marginTop:4}}>You should see: <span style={{color:GREEN}}>🔍 Hermes Local Check API — http://127.0.0.1:7789</span></div>
+            <H2>Manual API start (if needed)</H2>
+            {note('Normally you do not need these — START.sh handles it. Only use these for debugging.')}
+            <Table
+              headers={['API','Command','Port']}
+              rows={[
+                ['Sandbox API',cmd('node sandbox/sandbox-api.js'),'7788'],
+                ['Check API',cmd('node sandbox/local-check-api.js'),'7789'],
+                ['Setup API',cmd('sudo node sandbox/setup-api.js'),'7790'],
+              ]}
+            />
           </div>
 
           {/* ── COMMAND REFERENCE ────────────────────────────── */}
           <div id="help-commands">
             <SectionHead icon="💻" title="Command Reference" sub="All commands to start, update, and run the application" />
 
-            <H2>Starting the Application</H2>
+            {note('All commands below are run in a Linux/Kali terminal. Right-click the terminal → Copy to copy, or use the copy button in the pentest pipeline.')}
+
+            <H2>🚀 New User — Start Here</H2>
+            <Table
+              headers={['Step','What','Command','Notes']}
+              rows={[
+                ['1','Clone the repo (first time only)',cmd('git clone https://github.com/hksit/hermes-cyber-suite && cd hermes-cyber-suite'),'One time only'],
+                ['2','Run installer (fixes everything)',cmd('sudo bash install.sh'),'Run once — safe to re-run any time'],
+                ['3','Start Hermes',cmd('bash START.sh'),'Run this every time — starts everything'],
+                ['4','Open browser','http://localhost:3000','Hermes opens automatically'],
+              ]}
+            />
+
+            <H2>📋 Daily Commands</H2>
             <Table
               headers={['What','Command','Notes']}
               rows={[
-                ['Clone (first time)',cmd('git clone https://github.com/hksit/hermes-cyber-suite'),'One time only'],
-                ['Install dependencies',cmd('npm install --prefix dashboard'),'One time only after clone'],
-                ['Start dashboard',cmd('npm start --prefix dashboard'),'Opens on localhost:3000'],
-                ['Start sandbox API',cmd('node sandbox/sandbox-api.js'),'Port 7788 — for Docker scans'],
-                ['Start E8 check API',cmd('node sandbox/local-check-api.js'),'Port 7789 — for E8 live checks'],
-                ['Build for production',cmd('npm run build --prefix dashboard'),'Creates optimised build/'],
+                ['Start Hermes',cmd('bash START.sh'),'Starts all APIs + dashboard + opens browser'],
+                ['Stop Hermes',cmd('bash stop.sh'),'Cleanly stops all services'],
+                ['Fix any problem',cmd('sudo bash fix.sh'),'Restarts everything — use if something breaks'],
+                ['Full reinstall',cmd('sudo bash install.sh'),'Safe to re-run — fixes all known issues'],
+                ['Check requirements',cmd('sudo bash precheck.sh'),'Run BEFORE install to verify system is ready'],
+                ['See all fix commands',cmd('cat REQUIREMENTS.txt'),'Full list of manual fix commands'],
+              ]}
+            />
+
+            <H2>🔧 Troubleshooting Commands</H2>
+            <Table
+              headers={['Problem','Fix Command']}
+              rows={[
+                ['Port 3000 not loading',cmd('sudo bash fix.sh')],
+                ['API not responding',cmd('curl http://localhost:7788/health')],
+                ['Docker not working',cmd('sudo systemctl restart docker && sudo bash fix.sh')],
+                ['Services not starting',cmd('sudo systemctl restart hermes-sandbox hermes-check hermes-setup')],
+                ['Check service logs',cmd('journalctl -u hermes-sandbox -n 30 --no-pager')],
+                ['Free a blocked port',cmd('sudo kill $(sudo lsof -ti :7788)')],
+                ['Check what is running',cmd('systemctl status hermes-sandbox hermes-check hermes-setup')],
+                ['Pull latest updates',cmd('git pull && sudo bash install.sh')],
               ]}
             />
 
@@ -591,9 +625,9 @@ export default function HelpManual({ onClose }) {
             <Table
               headers={['What','Command']}
               rows={[
-                ['Pull latest changes',cmd('cd hermes-cyber-suite && git pull')],
-                ['Restart after update',cmd('npm start --prefix dashboard')],
-                ['Rebuild sandbox',cmd('cd sandbox && docker-compose up -d --build')],
+                ['Pull latest changes + reinstall',cmd('git pull && sudo bash install.sh')],
+                ['Restart after update',cmd('bash START.sh')],
+                ['Rebuild sandbox image',cmd('docker build -t hermes-sandbox:latest sandbox/')],
               ]}
             />
 
