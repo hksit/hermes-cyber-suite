@@ -214,10 +214,8 @@ export default function SandboxManager({ onClose }) {
       if (!res.ok && !res.body) throw new Error(`HTTP ${res.status}`);
       const reader = res.body.getReader();
       const dec = new TextDecoder();
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        dec.decode(value).split('\n').filter(l => l.startsWith('data: ')).forEach(l => {
+      const processChunk = (chunk) => {
+        chunk.split('\n').filter(l => l.startsWith('data: ')).forEach(l => {
           try {
             const d = JSON.parse(l.slice(6));
             if (d.type === 'line')    addSetup(d.text, d.level || 'out');
@@ -225,6 +223,11 @@ export default function SandboxManager({ onClose }) {
             if (d.type === 'error')   addSetup(d.text || '❌ Failed', 'err');
           } catch {}
         });
+      };
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        processChunk(dec.decode(value));
       }
       if (!succeeded) succeeded = true; // stream ended without explicit error = success
       addSetup('', 'info');
@@ -470,9 +473,6 @@ export default function SandboxManager({ onClose }) {
             if (diag.sandbox && diag.checkApi && diag.setupApi) completedIds.add('apis');
             if (diag.sandboxRunning) completedIds.add('container');
 
-            const allReady = diag.sandbox && diag.checkApi && diag.setupApi && diag.sandboxRunning;
-            const apisReady = diag.sandbox && diag.checkApi && diag.setupApi;
-
             // ── helper: run one step via setup-api SSE ───────────────────
             // setup-api sends JSON: { type: 'line'|'success'|'error', text, level }
             const runWizardStep = (step) => {
@@ -665,7 +665,6 @@ export default function SandboxManager({ onClose }) {
                             <div style={{ background:'#0d0204', borderTop:`1px solid ${RED}44` }}>
                               {/* What went wrong — last error lines */}
                               {logs.length > 0 && (() => {
-                                const errLines = logs.filter(e => (typeof e === 'string' ? e : e.level) === 'err' || (typeof e !== 'string' && e.level === 'err'));
                                 const lastLines = logs.slice(-8);
                                 return (
                                   <div style={{ padding:'8px 14px', maxHeight:120, overflowY:'auto', fontFamily:'monospace', fontSize:8 }}>
