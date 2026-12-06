@@ -529,6 +529,21 @@ export default function SandboxManager({ onClose }) {
                 </button>
               ))}
               <div style={{ flex:1 }} />
+              {view === 'scan' && scanLines.length > 0 && (
+                <button onClick={() => {
+                  const ts = new Date().toISOString().replace(/[:.]/g,'-').slice(0,19);
+                  const defaultName = `hermes-scan-${ts}.txt`;
+                  const fname = window.prompt('Save scan results as:', defaultName);
+                  if (!fname) return;
+                  const text = scanLines.map(l => `[${l.ts}] ${l.text}`).join('\n');
+                  const blob = new Blob([text], { type: 'text/plain' });
+                  const a = document.createElement('a');
+                  a.href = URL.createObjectURL(blob);
+                  a.download = fname.endsWith('.txt') ? fname : fname + '.txt';
+                  a.click();
+                  URL.revokeObjectURL(a.href);
+                }} style={{ background:'transparent', border:'none', color:CYAN, cursor:'pointer', fontSize:9, padding:'0 8px' }}>💾 SAVE</button>
+              )}
               <button onClick={()=>{if(view==='scan')setScanLines([]);else setSetupLines([]);}}
                 style={{ background:'transparent', border:'none', color:'#334455', cursor:'pointer', fontSize:9, padding:'0 12px' }}>CLEAR</button>
             </div>
