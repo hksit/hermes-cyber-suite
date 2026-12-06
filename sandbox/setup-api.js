@@ -62,6 +62,40 @@ function run(res, cmd, args = [], cwd = ROOT) {
 // Wait ms
 const wait = ms => new Promise(r => setTimeout(r, ms));
 
+// ── STEP 0: Pull latest code from GitHub ─────────────────────────────
+async function pullCode(res) {
+  sse(res);
+  line(res, '📥 Pulling latest code from GitHub...', 'head');
+
+  // Check git is available
+  try { execSync('which git', { encoding: 'utf8' }); } catch (_) {
+    line(res, 'Git not found — installing...', 'warn');
+    await run(res, 'apt-get', ['install', '-y', 'git']);
+  }
+
+  // Check if repo exists
+  const gitDir = path.join(ROOT, '.git');
+  if (!fs.existsSync(gitDir)) {
+    return fail(res, '❌ Not a git repo — run install.sh first to clone the repository');
+  }
+
+  line(res, `Repo root: ${ROOT}`, 'dim');
+  const r = await run(res, 'git', ['pull', '--ff-only'], ROOT);
+  if (r !== 0) {
+    line(res, 'Fast-forward failed — trying fetch + reset...', 'warn');
+    await run(res, 'git', ['fetch', 'origin'], ROOT);
+    const r2 = await run(res, 'git', ['reset', '--hard', 'origin/main'], ROOT);
+    if (r2 !== 0) return fail(res, '❌ Git pull failed — check internet connection and repo access');
+  }
+
+  try {
+    const hash = execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf8' }).trim();
+    return done(res, `✅ Code up to date (${hash})`);
+  } catch (_) {
+    return done(res, '✅ Code pulled successfully');
+  }
+}
+
 // ── STEP 1: Install Node.js 20 ────────────────────────────────────────
 async function installNode(res) {
   sse(res);
@@ -425,11 +459,16 @@ const server = http.createServer((req, res) => {
 
   if (req.method === 'POST') {
     switch (url) {
+      case '/pull-code':         return pullCode(res);
       case '/install-node':      return installNode(res);
+      case '/install-packages':  return installNode(res);   // alias
       case '/install-docker':    return installDocker(res);
       case '/build-sandbox':     return buildSandbox(res);
+      case '/build-image':       return buildSandbox(res);  // alias
       case '/start-apis':        return startApis(res);
       case '/install-service':   return installService(res);
+      case '/setup-systemd':     return installService(res); // alias
+      case '/install-all':       return startApis(res);     // alias
       case '/start-container':   return startSandboxContainer(res);
     }
   }

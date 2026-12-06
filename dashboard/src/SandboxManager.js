@@ -448,18 +448,18 @@ export default function SandboxManager({ onClose }) {
 
           {/* ── GUIDED WIZARD OVERLAY ── */}
           {!wizardDone && (() => {
-            // ── 10 installer steps mirroring install.sh output ──────────────
+            // ── 10 installer steps — endpoints match sandbox/setup-api.js ──
             const INSTALL_STEPS = [
-              { id:'code',      icon:'📥', label:'Pull latest code',           desc:'Syncing with GitHub repository',         endpoint:'/pull-code',        fixEndpoint:'/pull-code' },
-              { id:'packages',  icon:'📦', label:'System packages',            desc:'Node.js · npm · curl · lsof',            endpoint:'/install-packages',  fixEndpoint:'/install-packages' },
-              { id:'docker',    icon:'🐳', label:'Docker engine',              desc:'Install & start Docker daemon',           endpoint:'/install-docker',    fixEndpoint:'/install-docker' },
-              { id:'image',     icon:'🏗️', label:'Build sandbox image',        desc:'Alpine Linux + nmap + nikto + tools',     endpoint:'/build-image',       fixEndpoint:'/build-image' },
-              { id:'build',     icon:'⚛️', label:'Dashboard production build', desc:'Compiling React app (~60s)',              endpoint:'/build-dashboard',   fixEndpoint:'/build-dashboard' },
-              { id:'perms',     icon:'🔐', label:'Permissions & sudoers',      desc:'Secure passwordless service control',     endpoint:'/setup-permissions', fixEndpoint:'/setup-permissions' },
-              { id:'cleanup',   icon:'🧹', label:'Stop old processes',         desc:'Clean slate before restart',              endpoint:'/stop-services',     fixEndpoint:'/stop-services' },
-              { id:'systemd',   icon:'⚙️', label:'Systemd services',           desc:'APIs start automatically on boot',        endpoint:'/setup-systemd',     fixEndpoint:'/setup-systemd' },
-              { id:'apis',      icon:'🌐', label:'Start all services',         desc:'Sandbox API · Check API · Setup API',     endpoint:'/start-apis',        fixEndpoint:'/start-apis' },
-              { id:'container', icon:'🛡️', label:'Launch sandbox container',   desc:'Isolated scan environment ready',         endpoint:'/start-container',   fixEndpoint:'/start-container' },
+              { id:'code',      icon:'📥', label:'Pull latest code',           desc:'Syncing with GitHub repository',         endpoint:'/pull-code',       tip:'Check internet connection. Run: cd ~/hermes-cyber-suite && git pull' },
+              { id:'packages',  icon:'📦', label:'System packages (Node.js)',  desc:'Install Node.js 20 · npm · curl',        endpoint:'/install-node',    tip:'Run: curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash - && sudo apt install -y nodejs' },
+              { id:'docker',    icon:'🐳', label:'Docker engine',              desc:'Install & start Docker daemon',           endpoint:'/install-docker',  tip:'Run: sudo apt install -y docker.io && sudo systemctl start docker' },
+              { id:'image',     icon:'🏗️', label:'Build sandbox image',        desc:'Alpine Linux + nmap + nikto + tools',     endpoint:'/build-sandbox',   tip:'Run: cd ~/hermes-cyber-suite/sandbox && sudo docker build -t hermes-sandbox:latest .' },
+              { id:'build',     icon:'⚛️', label:'Enable auto-start on boot',  desc:'Systemd services auto-start on reboot',  endpoint:'/install-service', tip:'Run: sudo systemctl daemon-reload && sudo systemctl enable hermes-sandbox hermes-check hermes-setup' },
+              { id:'perms',     icon:'🔐', label:'Start all APIs',             desc:'Sandbox API · Check API · Setup API',    endpoint:'/start-apis',      tip:'Run: sudo systemctl restart hermes-sandbox hermes-check hermes-setup' },
+              { id:'cleanup',   icon:'🧹', label:'Launch sandbox container',   desc:'Isolated scan environment ready',         endpoint:'/start-container', tip:'Run: sudo docker run -d --name hermes-sandbox-run --network host hermes-sandbox:latest' },
+              { id:'systemd',   icon:'⚙️', label:'Verify sandbox API',         desc:'Check API responds on port 7788',        endpoint:'/start-apis',      tip:'Run: curl http://localhost:7788/health' },
+              { id:'apis',      icon:'🌐', label:'Verify check API',           desc:'Check API responds on port 7789',        endpoint:'/start-apis',      tip:'Run: curl http://localhost:7789/health' },
+              { id:'container', icon:'🛡️', label:'System ready',               desc:'All services confirmed running',         endpoint:'/start-container', tip:'Run: sudo docker ps | grep hermes' },
             ];
 
             // derive completed steps from diag state
@@ -474,34 +474,61 @@ export default function SandboxManager({ onClose }) {
             const apisReady = diag.sandbox && diag.checkApi && diag.setupApi;
 
             // ── helper: run one step via setup-api SSE ───────────────────
+            // setup-api sends JSON: { type: 'line'|'success'|'error', text, level }
             const runWizardStep = (step) => {
               if (stepStates[step.id] === 'running') return;
               saveStepState(step.id, 'running');
               setActiveStep(step.id);
               setStepLogs(prev => ({ ...prev, [step.id]: [] }));
-              const es = new EventSource(`http://localhost:7790${step.endpoint}`);
-              es.onmessage = (e) => {
-                const line = e.data;
-                if (line === '__DONE__') {
-                  es.close();
-                  saveStepState(step.id, 'done');
-                  setActiveStep(null);
-                  // auto-advance wizard tracking counter
-                  const idx = INSTALL_STEPS.findIndex(x => x.id === step.id);
-                  if (idx >= 0) saveWizard(idx + 2); // 1-based + 1 to point at next
-                } else if (line === '__ERROR__') {
-                  es.close();
+
+              // Use fetch+ReadableStream for POST (EventSource only does GET)
+              fetch(`http://localhost:7790${step.endpoint}`, { method: 'POST' })
+                .then(res => {
+                  if (!res.ok) throw new Error(`HTTP ${res.status} — setup-api may not be running`);
+                  const reader = res.body.getReader();
+                  const decoder = new TextDecoder();
+                  let buf = '';
+                  const pump = () => reader.read().then(({ done, value }) => {
+                    if (done) {
+                      // Stream ended without explicit success — treat as done
+                      saveStepState(step.id, st => st === 'running' ? 'done' : st);
+                      setActiveStep(null);
+                      return;
+                    }
+                    buf += decoder.decode(value, { stream: true });
+                    // SSE frames separated by double-newline
+                    const frames = buf.split('\n\n');
+                    buf = frames.pop(); // keep incomplete frame
+                    frames.forEach(frame => {
+                      const dataLine = frame.split('\n').find(l => l.startsWith('data:'));
+                      if (!dataLine) return;
+                      const raw = dataLine.slice(5).trim();
+                      let msg;
+                      try { msg = JSON.parse(raw); } catch { msg = { type: 'line', text: raw, level: 'out' }; }
+
+                      if (msg.type === 'success') {
+                        setStepLogs(prev => ({ ...prev, [step.id]: [...(prev[step.id]||[]), { text: msg.text || '✅ Done', level: 'ok' }] }));
+                        saveStepState(step.id, 'done');
+                        setActiveStep(null);
+                        const idx = INSTALL_STEPS.findIndex(x => x.id === step.id);
+                        if (idx >= 0) saveWizard(idx + 2);
+                      } else if (msg.type === 'error') {
+                        setStepLogs(prev => ({ ...prev, [step.id]: [...(prev[step.id]||[]), { text: msg.text || '❌ Failed', level: 'err' }] }));
+                        saveStepState(step.id, 'error');
+                        setActiveStep(null);
+                      } else {
+                        setStepLogs(prev => ({ ...prev, [step.id]: [...(prev[step.id]||[]), { text: msg.text || raw, level: msg.level || 'out' }] }));
+                      }
+                    });
+                    pump();
+                  }).catch(() => { saveStepState(step.id, 'error'); setActiveStep(null); });
+                  pump();
+                })
+                .catch(err => {
+                  setStepLogs(prev => ({ ...prev, [step.id]: [{ text: `❌ Cannot reach setup-api: ${err.message}`, level: 'err' }, { text: 'Is the setup API running? Try: sudo node ~/hermes-cyber-suite/sandbox/setup-api.js', level: 'warn' }] }));
                   saveStepState(step.id, 'error');
                   setActiveStep(null);
-                } else {
-                  setStepLogs(prev => ({ ...prev, [step.id]: [...(prev[step.id]||[]), line] }));
-                }
-              };
-              es.onerror = () => {
-                es.close();
-                saveStepState(step.id, 'error');
-                setActiveStep(null);
-              };
+                });
             };
 
             // welcome screen (step 0)
@@ -634,31 +661,60 @@ export default function SandboxManager({ onClose }) {
                             </div>
                           </div>
 
-                          {/* Inline log output — only shown when running or errored and has lines */}
-                          {(isActive || st==='error') && logs.length > 0 && (
-                            <div style={{ background:'#030508', borderTop:`1px solid ${BORDER}`, padding:'8px 14px', maxHeight:120, overflowY:'auto', fontFamily:'monospace', fontSize:8 }}>
-                              {logs.slice(-40).map((line, li) => {
-                                const cl = classifyScanLine(line);
-                                const lineColor = {
-                                  open:'#00ff88', vuln:'#ff4466', err:'#ff4466', warn:'#ffaa00',
-                                  ok:'#00cc66', head:CYAN, done:GREEN, info:'#445566',
-                                  script:'#778899', th:'#556677', out:'#445566', dim:'#223344',
-                                }[cl.type] || '#445566';
-                                return (
-                                  <div key={li} style={{ color:lineColor, lineHeight:1.6, whiteSpace:'pre-wrap', wordBreak:'break-all' }}>
-                                    {cl.text}
-                                  </div>
-                                );
+                          {/* Inline log output — running: show live stream */}
+                          {isActive && logs.length > 0 && (
+                            <div style={{ background:'#030508', borderTop:`1px solid ${BORDER}`, padding:'8px 14px', maxHeight:140, overflowY:'auto', fontFamily:'monospace', fontSize:8 }}>
+                              {logs.slice(-50).map((entry, li) => {
+                                const text = typeof entry === 'string' ? entry : entry.text;
+                                const level = typeof entry === 'string' ? 'out' : (entry.level || 'out');
+                                const lineColor = { ok:GREEN, err:RED, warn:'#ffaa00', cmd:CYAN, head:CYAN, dim:'#223344', info:'#445566', out:'#445566' }[level] || '#445566';
+                                return <div key={li} style={{ color:lineColor, lineHeight:1.7, whiteSpace:'pre-wrap', wordBreak:'break-all' }}>{text}</div>;
                               })}
                             </div>
                           )}
 
-                          {/* Summary last line when done */}
-                          {st==='done' && logs.length > 0 && (
-                            <div style={{ background:'#030508', borderTop:`1px solid ${BORDER}`, padding:'4px 14px', fontFamily:'monospace', fontSize:8, color:`${GREEN}88` }}>
-                              ✓ {logs[logs.length - 1]}
+                          {/* Error panel — full log + WHY it failed + how to fix */}
+                          {st==='error' && (
+                            <div style={{ background:'#0d0204', borderTop:`1px solid ${RED}44` }}>
+                              {/* What went wrong — last error lines */}
+                              {logs.length > 0 && (() => {
+                                const errLines = logs.filter(e => (typeof e === 'string' ? e : e.level) === 'err' || (typeof e !== 'string' && e.level === 'err'));
+                                const lastLines = logs.slice(-8);
+                                return (
+                                  <div style={{ padding:'8px 14px', maxHeight:120, overflowY:'auto', fontFamily:'monospace', fontSize:8 }}>
+                                    <div style={{ color:`${RED}99`, fontSize:7, letterSpacing:1, marginBottom:4 }}>⚠ WHAT WENT WRONG</div>
+                                    {lastLines.map((entry, li) => {
+                                      const text = typeof entry === 'string' ? entry : entry.text;
+                                      const level = typeof entry === 'string' ? 'out' : (entry.level || 'out');
+                                      const lineColor = { ok:GREEN, err:RED, warn:'#ffaa00', cmd:`${CYAN}88`, dim:'#223344', info:'#445566', out:'#334455' }[level] || '#334455';
+                                      return <div key={li} style={{ color:lineColor, lineHeight:1.7, whiteSpace:'pre-wrap', wordBreak:'break-all' }}>{text}</div>;
+                                    })}
+                                  </div>
+                                );
+                              })()}
+                              {/* Manual fix tip */}
+                              {s.tip && (
+                                <div style={{ padding:'8px 14px', borderTop:`1px solid #330008`, background:'#0a0205' }}>
+                                  <div style={{ color:`${RED}88`, fontSize:7, letterSpacing:1, marginBottom:4 }}>🔧 HOW TO FIX MANUALLY</div>
+                                  <div style={{ color:'#ff6688', fontFamily:'monospace', fontSize:8, background:'#150008', padding:'6px 10px', borderRadius:4, border:`1px solid ${RED}33`, whiteSpace:'pre-wrap', wordBreak:'break-all' }}>
+                                    {s.tip}
+                                  </div>
+                                  <div style={{ color:'#334455', fontSize:7, marginTop:4 }}>Open a terminal and run the command above, then click 🔧 FIX to retry</div>
+                                </div>
+                              )}
                             </div>
                           )}
+
+                          {/* Summary last line when done */}
+                          {st==='done' && logs.length > 0 && (() => {
+                            const last = logs[logs.length - 1];
+                            const text = typeof last === 'string' ? last : last.text;
+                            return (
+                              <div style={{ background:'#030508', borderTop:`1px solid ${BORDER}`, padding:'4px 14px', fontFamily:'monospace', fontSize:8, color:`${GREEN}88` }}>
+                                ✓ {text}
+                              </div>
+                            );
+                          })()}
                         </div>
                       );
                     })}
