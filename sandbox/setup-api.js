@@ -93,6 +93,14 @@ async function pullCode(res) {
     return fail(res, `❌ Repo not found at ${repoDir} — run install.sh first`);
   }
 
+  // Fix "dubious ownership" error when setup-api runs as root but repo owned by kali user
+  try {
+    execSync(`git config --global --add safe.directory ${repoDir}`, { encoding: 'utf8' });
+    if (REAL_USER !== 'root') {
+      execSync(`sudo -u ${REAL_USER} git config --global --add safe.directory ${repoDir}`, { encoding: 'utf8' });
+    }
+  } catch (_) {}
+
   // Run git pull as the real user (not root) to avoid permission issues
   const gitEnv = { ...process.env, HOME: `/home/${REAL_USER}`, GIT_TERMINAL_PROMPT: '0' };
   const pullCmd = REAL_USER !== 'root'
