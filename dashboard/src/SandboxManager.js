@@ -59,7 +59,7 @@ export default function SandboxManager({ onClose }) {
   const [scanRunning, setScanRunning] = useState(false);
   const [target, setTarget]         = useState('localhost');
   const [customCmd, setCustomCmd]   = useState('');
-  const [leftOpen, setLeftOpen]     = useState(true);
+  const [leftOpen, setLeftOpen]     = useState(false); // start collapsed — scan tools are on the right
   // Track which setup steps have completed successfully (persist across panel open/close)
   const [stepsDone, setStepsDone]   = useState(() => {
     try { return JSON.parse(localStorage.getItem('hermes_steps_done') || '{}'); } catch { return {}; }
@@ -368,7 +368,7 @@ export default function SandboxManager({ onClose }) {
         <div style={{ display:'flex', flex:1, overflow:'hidden', position:'relative' }}>
 
           {/* ── LEFT PANEL TOGGLE TAB ── */}
-          <button onClick={() => setLeftOpen(o => !o)} title={leftOpen ? 'Hide panel' : 'Show setup panel'} style={{
+          <button onClick={() => setLeftOpen(o => !o)} title={leftOpen ? 'Hide setup panel' : 'Show setup / status panel'} style={{
             position:'absolute', left: leftOpen ? 270 : 0, top:'50%', transform:'translateY(-50%)',
             zIndex:10, background:BG3, border:`1px solid ${BORDER}`, borderLeft: leftOpen ? 'none' : `1px solid ${BORDER}`,
             borderRadius: leftOpen ? '0 6px 6px 0' : '0 6px 6px 0',
@@ -656,7 +656,7 @@ export default function SandboxManager({ onClose }) {
                   <div style={{ color:'#1a2a3a', paddingTop:40, textAlign:'center' }}>
                     <div style={{ fontSize:32, marginBottom:10 }}>🐳</div>
                     <div style={{ color:'#2a3a4a', fontSize:11 }}>
-                      {diag.sandboxRunning ? 'Choose a scan from the left ←' : 'Start the sandbox first, then scan'}
+                      {diag.sandboxRunning ? 'Choose a quick scan below or type a custom command ↓' : 'Start the sandbox first, then scan'}
                     </div>
                   </div>
                 ) : scanLines.map((l,i) => (
