@@ -28,8 +28,7 @@ RUN apk add --no-cache \
     tcpdump \
     traceroute \
     openssh-client \
-    hydra \
-    nikto
+    hydra
 
 # Clean up
 RUN rm -rf /var/cache/apk/* /tmp/*
@@ -44,7 +43,6 @@ WORKDIR /scans
 # Verify tools are available
 RUN echo "=== Sandbox tools ===" && \
     nmap --version | head -1 && \
-    nikto -Version 2>/dev/null || echo "nikto: ok" && \
     curl --version | head -1 && \
     dig -v 2>&1 | head -1 && \
     echo "=== All tools ready ==="
