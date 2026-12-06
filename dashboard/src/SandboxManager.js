@@ -67,9 +67,20 @@ export default function SandboxManager({ onClose }) {
   // ── Guided wizard state ───────────────────────────────────────────────────
   const [wizardStep, setWizardStep] = useState(() => {
     try { return parseInt(localStorage.getItem('hermes_wizard_step') || '0', 10); } catch { return 0; }
-  }); // 0=welcome,1=install,2=container,3=scan,4=done(hidden)
-  const wizardDone = wizardStep >= 4;
+  }); // 0=welcome, 1..10=install steps, 11=done
+  const wizardDone = wizardStep >= 11;
   const saveWizard = (s) => { setWizardStep(s); try { localStorage.setItem('hermes_wizard_step', String(s)); } catch {} };
+  // per-step state: 'idle'|'running'|'done'|'error'
+  const [stepStates, setStepStates] = useState(() => {
+    try { return JSON.parse(localStorage.getItem('hermes_step_states') || '{}'); } catch { return {}; }
+  });
+  const [stepLogs, setStepLogs] = useState({}); // stepId -> [{text,type}]
+  const [activeStep, setActiveStep] = useState(null);
+  const saveStepState = (id, state) => setStepStates(prev => {
+    const next = {...prev, [id]: state};
+    try { localStorage.setItem('hermes_step_states', JSON.stringify(next)); } catch {}
+    return next;
+  });
 
   const setupRef = useRef(null);
   const scanRef  = useRef(null);
@@ -152,12 +163,21 @@ export default function SandboxManager({ onClose }) {
     return () => clearInterval(iv);
   }, [runDiag]);
 
-  // ── Wizard auto-advance ───────────────────────────────────────────────────
+  // ── Wizard auto-advance (no longer needed — user clicks each step) ────────
   useEffect(() => {
     if (wizardDone) return;
-    if (wizardStep === 1 && diag.sandbox && diag.checkApi && diag.setupApi) saveWizard(2);
-    if (wizardStep === 2 && diag.sandboxRunning) saveWizard(3);
-  }, [diag.sandbox, diag.checkApi, diag.setupApi, diag.sandboxRunning, wizardStep]); // eslint-disable-line
+    // If system already fully ready when wizard opens, skip to done
+    if (wizardStep >= 1 && wizardStep < 11 && diag.sandbox && diag.checkApi && diag.setupApi && diag.sandboxRunning) {
+      // mark all steps done in state
+      const ids = ['code','packages','docker','image','build','perms','cleanup','systemd','apis','container'];
+      setStepStates(prev => {
+        const next = {...prev};
+        ids.forEach(id => { if (!next[id]) next[id] = 'done'; });
+        try { localStorage.setItem('hermes_step_states', JSON.stringify(next)); } catch {}
+        return next;
+      });
+    }
+  }, [diag.sandbox, diag.checkApi, diag.setupApi, diag.sandboxRunning, wizardStep, wizardDone]); // eslint-disable-line
 
   // ── Auto-start container when APIs are ready but container is stopped ─────
   const autoStarted = useRef(false);
@@ -430,16 +450,16 @@ export default function SandboxManager({ onClose }) {
           {!wizardDone && (() => {
             // ── 10 installer steps mirroring install.sh output ──────────────
             const INSTALL_STEPS = [
-              { id:'code',      icon:'📥', label:'Pull latest code',           desc:'Syncing with GitHub repository' },
-              { id:'packages',  icon:'📦', label:'System packages',            desc:'Node.js · npm · curl · lsof' },
-              { id:'docker',    icon:'🐳', label:'Docker engine',              desc:'Install & start Docker daemon' },
-              { id:'image',     icon:'🏗️', label:'Build sandbox image',        desc:'Alpine Linux + nmap + nikto + tools' },
-              { id:'build',     icon:'⚛️', label:'Dashboard production build', desc:'Compiling React app (~60s)' },
-              { id:'perms',     icon:'🔐', label:'Permissions & sudoers',      desc:'Secure passwordless service control' },
-              { id:'cleanup',   icon:'🧹', label:'Stop old processes',         desc:'Clean slate before restart' },
-              { id:'systemd',   icon:'⚙️', label:'Systemd services',           desc:'APIs start automatically on boot' },
-              { id:'apis',      icon:'🌐', label:'Start all services',         desc:'Sandbox API · Check API · Setup API' },
-              { id:'container', icon:'🛡️', label:'Launch sandbox container',   desc:'Isolated scan environment ready' },
+              { id:'code',      icon:'📥', label:'Pull latest code',           desc:'Syncing with GitHub repository',         endpoint:'/pull-code',        fixEndpoint:'/pull-code' },
+              { id:'packages',  icon:'📦', label:'System packages',            desc:'Node.js · npm · curl · lsof',            endpoint:'/install-packages',  fixEndpoint:'/install-packages' },
+              { id:'docker',    icon:'🐳', label:'Docker engine',              desc:'Install & start Docker daemon',           endpoint:'/install-docker',    fixEndpoint:'/install-docker' },
+              { id:'image',     icon:'🏗️', label:'Build sandbox image',        desc:'Alpine Linux + nmap + nikto + tools',     endpoint:'/build-image',       fixEndpoint:'/build-image' },
+              { id:'build',     icon:'⚛️', label:'Dashboard production build', desc:'Compiling React app (~60s)',              endpoint:'/build-dashboard',   fixEndpoint:'/build-dashboard' },
+              { id:'perms',     icon:'🔐', label:'Permissions & sudoers',      desc:'Secure passwordless service control',     endpoint:'/setup-permissions', fixEndpoint:'/setup-permissions' },
+              { id:'cleanup',   icon:'🧹', label:'Stop old processes',         desc:'Clean slate before restart',              endpoint:'/stop-services',     fixEndpoint:'/stop-services' },
+              { id:'systemd',   icon:'⚙️', label:'Systemd services',           desc:'APIs start automatically on boot',        endpoint:'/setup-systemd',     fixEndpoint:'/setup-systemd' },
+              { id:'apis',      icon:'🌐', label:'Start all services',         desc:'Sandbox API · Check API · Setup API',     endpoint:'/start-apis',        fixEndpoint:'/start-apis' },
+              { id:'container', icon:'🛡️', label:'Launch sandbox container',   desc:'Isolated scan environment ready',         endpoint:'/start-container',   fixEndpoint:'/start-container' },
             ];
 
             // derive completed steps from diag state
@@ -453,6 +473,37 @@ export default function SandboxManager({ onClose }) {
             const allReady = diag.sandbox && diag.checkApi && diag.setupApi && diag.sandboxRunning;
             const apisReady = diag.sandbox && diag.checkApi && diag.setupApi;
 
+            // ── helper: run one step via setup-api SSE ───────────────────
+            const runWizardStep = (step) => {
+              if (stepStates[step.id] === 'running') return;
+              saveStepState(step.id, 'running');
+              setActiveStep(step.id);
+              setStepLogs(prev => ({ ...prev, [step.id]: [] }));
+              const es = new EventSource(`http://localhost:7790${step.endpoint}`);
+              es.onmessage = (e) => {
+                const line = e.data;
+                if (line === '__DONE__') {
+                  es.close();
+                  saveStepState(step.id, 'done');
+                  setActiveStep(null);
+                  // auto-advance wizard tracking counter
+                  const idx = INSTALL_STEPS.findIndex(x => x.id === step.id);
+                  if (idx >= 0) saveWizard(idx + 2); // 1-based + 1 to point at next
+                } else if (line === '__ERROR__') {
+                  es.close();
+                  saveStepState(step.id, 'error');
+                  setActiveStep(null);
+                } else {
+                  setStepLogs(prev => ({ ...prev, [step.id]: [...(prev[step.id]||[]), line] }));
+                }
+              };
+              es.onerror = () => {
+                es.close();
+                saveStepState(step.id, 'error');
+                setActiveStep(null);
+              };
+            };
+
             // welcome screen (step 0)
             if (wizardStep === 0) return (
               <div style={{ position:'absolute', inset:0, background:'rgba(6,9,16,0.97)', zIndex:20, display:'flex', alignItems:'center', justifyContent:'center' }}>
@@ -463,7 +514,7 @@ export default function SandboxManager({ onClose }) {
                   <div style={{ fontSize:11, color:'#778899', lineHeight:2, marginBottom:32 }}>
                     All security tools run inside an isolated Docker container.<br/>
                     Your Kali system is <span style={{color:GREEN}}>never touched</span> by downloaded malware or scan results.<br/>
-                    This wizard will guide you through the setup process.
+                    This wizard will guide you through each step of the setup.
                   </div>
                   <div style={{ display:'flex', gap:12, justifyContent:'center', marginBottom:32 }}>
                     {[['🔍','Nmap'],['🔥','Nikto'],['🌐','Subfinder'],['🕵️','WhatWeb'],['📡','Dig']].map(([ic,lb]) => (
@@ -477,7 +528,7 @@ export default function SandboxManager({ onClose }) {
                     BEGIN SETUP →
                   </button>
                   <div style={{marginTop:14}}>
-                    <button onClick={() => saveWizard(4)} style={{ background:'transparent', border:'none', color:'#1a2840', cursor:'pointer', fontSize:9, fontFamily:'monospace' }}>
+                    <button onClick={() => saveWizard(11)} style={{ background:'transparent', border:'none', color:'#1a2840', cursor:'pointer', fontSize:9, fontFamily:'monospace' }}>
                       skip — system already configured
                     </button>
                   </div>
@@ -485,80 +536,147 @@ export default function SandboxManager({ onClose }) {
               </div>
             );
 
-            // installation progress screen (steps 1–3)
+            // ── per-step interactive installation screen ──────────────────
+            const doneCount = INSTALL_STEPS.filter(s => stepStates[s.id] === 'done').length;
+            const allStepsDone = doneCount === 10;
+
             return (
-              <div style={{ position:'absolute', inset:0, background:'rgba(6,9,16,0.97)', zIndex:20, display:'flex', alignItems:'center', justifyContent:'center', padding:20 }}>
-                <div style={{ width:'100%', maxWidth:620 }}>
+              <div style={{ position:'absolute', inset:0, background:'rgba(6,9,16,0.97)', zIndex:20, overflowY:'auto', padding:'20px 0' }}>
+                <div style={{ width:'100%', maxWidth:660, margin:'0 auto', padding:'0 16px' }}>
 
                   {/* Header */}
-                  <div style={{ textAlign:'center', marginBottom:24 }}>
-                    <div style={{ fontSize:13, color:CYAN, fontWeight:700, letterSpacing:2, marginBottom:4 }}>
-                      {allReady ? '✅ SYSTEM READY' : '⚙️ SETTING UP HERMES SANDBOX'}
+                  <div style={{ textAlign:'center', marginBottom:20 }}>
+                    <div style={{ fontSize:13, color: allStepsDone ? GREEN : CYAN, fontWeight:700, letterSpacing:2, marginBottom:4 }}>
+                      {allStepsDone ? '✅ SYSTEM READY' : '⚙️ SETTING UP HERMES SANDBOX'}
                     </div>
                     <div style={{ fontSize:9, color:'#334455' }}>
-                      {allReady ? 'All 10 steps complete — ready to scan' : 'Preparing your isolated scan environment…'}
+                      {allStepsDone ? 'All 10 steps complete — ready to scan' : 'Click ▶ RUN on each step in order to build your environment'}
+                    </div>
+                    {/* progress bar */}
+                    <div style={{ marginTop:12 }}>
+                      <div style={{ display:'flex', justifyContent:'space-between', marginBottom:4 }}>
+                        <span style={{ fontSize:8, color:'#334455', fontFamily:'monospace' }}>PROGRESS</span>
+                        <span style={{ fontSize:8, color:CYAN, fontFamily:'monospace' }}>{doneCount} / 10 steps complete</span>
+                      </div>
+                      <div style={{ height:3, background:BORDER, borderRadius:2, overflow:'hidden' }}>
+                        <div style={{ height:'100%', width:`${(doneCount/10)*100}%`, background:`linear-gradient(90deg,${CYAN},${GREEN})`, transition:'width 0.5s', boxShadow:`0 0 6px ${GREEN}` }} />
+                      </div>
                     </div>
                   </div>
 
-                  {/* 10-step checklist */}
-                  <div style={{ background:BG3, border:`1px solid ${BORDER}`, borderRadius:10, overflow:'hidden', marginBottom:20 }}>
+                  {/* Step list */}
+                  <div style={{ display:'flex', flexDirection:'column', gap:6, marginBottom:16 }}>
                     {INSTALL_STEPS.map((s, i) => {
-                      const done = completedIds.has(s.id);
-                      const active = !done && (
-                        (s.id==='apis' && completedIds.has('systemd') && !apisReady) ||
-                        (s.id==='container' && apisReady && !diag.sandboxRunning)
-                      );
+                      const st = stepStates[s.id] || 'idle';   // idle|running|done|error
+                      const logs = stepLogs[s.id] || [];
+                      const isActive = activeStep === s.id;
+                      // unlock: first step always unlocked; subsequent requires prev step done
+                      const prevDone = i === 0 || stepStates[INSTALL_STEPS[i-1].id] === 'done';
+                      const locked = !prevDone && st === 'idle';
+
+                      const rowBg = st==='done'?`${GREEN}08`:st==='error'?`${RED}08`:isActive?`${CYAN}08`:'transparent';
+                      const borderCol = st==='done'?`${GREEN}44`:st==='error'?`${RED}44`:isActive?`${CYAN}44`:BORDER;
+
                       return (
-                        <div key={s.id} style={{ display:'flex', alignItems:'center', gap:12, padding:'10px 16px', borderBottom: i<9?`1px solid ${BORDER}`:'none', background: active?`${CYAN}08`:done?`${GREEN}06`:'transparent', transition:'background 0.3s' }}>
-                          <div style={{ width:26, height:26, borderRadius:'50%', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center', fontSize:12,
-                            background: done?GREEN:active?`${CYAN}22`:'transparent',
-                            border: `2px solid ${done?GREEN:active?CYAN:BORDER}`,
-                            boxShadow: done?`0 0 8px ${GREEN}55`:active?`0 0 8px ${CYAN}55`:'none',
-                            transition:'all 0.3s'
-                          }}>
-                            {done ? <span style={{color:BG,fontWeight:700,fontSize:11}}>✓</span> : active ? <span style={{color:CYAN,fontSize:10,animation:'spin 1s linear infinite'}}>⟳</span> : <span style={{color:'#223344',fontSize:10}}>{i+1}</span>}
+                        <div key={s.id} style={{ background:BG3, border:`1px solid ${borderCol}`, borderRadius:8, overflow:'hidden', transition:'border-color 0.3s' }}>
+                          {/* Step header row */}
+                          <div style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 14px', background:rowBg, transition:'background 0.3s' }}>
+                            {/* Status circle */}
+                            <div style={{ width:24, height:24, borderRadius:'50%', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center',
+                              background: st==='done'?GREEN:st==='error'?RED:isActive?`${CYAN}22`:'transparent',
+                              border:`2px solid ${st==='done'?GREEN:st==='error'?RED:isActive?CYAN:locked?'#1a2840':BORDER}`,
+                              boxShadow: st==='done'?`0 0 8px ${GREEN}55`:isActive?`0 0 8px ${CYAN}55`:st==='error'?`0 0 8px ${RED}55`:'none',
+                            }}>
+                              {st==='done' && <span style={{color:BG,fontWeight:700,fontSize:10}}>✓</span>}
+                              {st==='error' && <span style={{color:'#fff',fontWeight:700,fontSize:10}}>✗</span>}
+                              {isActive && <span style={{color:CYAN,fontSize:10}}>⟳</span>}
+                              {st==='idle' && !isActive && <span style={{color:locked?'#1a2840':'#445566',fontSize:9}}>{i+1}</span>}
+                            </div>
+
+                            {/* Label & desc */}
+                            <div style={{ flex:1, minWidth:0 }}>
+                              <div style={{ fontSize:10, fontFamily:'monospace', fontWeight: st!=='idle'?700:400,
+                                color: st==='done'?GREEN:st==='error'?RED:isActive?CYAN:locked?'#1a2840':'#667788' }}>
+                                {s.icon} {s.label}
+                              </div>
+                              <div style={{ fontSize:8, color:'#1a2840', marginTop:1 }}>{s.desc}</div>
+                            </div>
+
+                            {/* Badge */}
+                            {st==='done' && <span style={{fontSize:8,color:`${GREEN}99`,fontFamily:'monospace',letterSpacing:1,flexShrink:0}}>DONE</span>}
+                            {isActive && <span style={{fontSize:8,color:`${CYAN}99`,fontFamily:'monospace',letterSpacing:1,flexShrink:0}}>RUNNING…</span>}
+                            {st==='error' && <span style={{fontSize:8,color:`${RED}99`,fontFamily:'monospace',letterSpacing:1,flexShrink:0}}>FAILED</span>}
+
+                            {/* Action buttons */}
+                            <div style={{ display:'flex', gap:6, flexShrink:0 }}>
+                              {/* RUN button — show when idle/done and not locked */}
+                              {(st==='idle' || st==='done') && !isActive && !locked && (
+                                <button onClick={() => runWizardStep(s)}
+                                  style={{ padding:'4px 10px', background: st==='done'?'transparent':`linear-gradient(135deg,#001a33,#002244)`,
+                                    border:`1px solid ${st==='done'?'#334455':CYAN}`, color:st==='done'?'#334455':CYAN,
+                                    borderRadius:4, cursor:'pointer', fontSize:9, fontFamily:'monospace', fontWeight:700, letterSpacing:1 }}>
+                                  {st==='done' ? '↺ REDO' : '▶ RUN'}
+                                </button>
+                              )}
+                              {/* FIX button — show on error */}
+                              {st==='error' && !isActive && (
+                                <button onClick={() => runWizardStep(s)}
+                                  style={{ padding:'4px 10px', background:`linear-gradient(135deg,#330000,#550000)`,
+                                    border:`1px solid ${RED}`, color:RED,
+                                    borderRadius:4, cursor:'pointer', fontSize:9, fontFamily:'monospace', fontWeight:700, letterSpacing:1 }}>
+                                  🔧 FIX
+                                </button>
+                              )}
+                              {/* Locked indicator */}
+                              {locked && (
+                                <span style={{ padding:'4px 10px', fontSize:9, color:'#1a2840', fontFamily:'monospace' }}>🔒 locked</span>
+                              )}
+                            </div>
                           </div>
-                          <div style={{flex:1}}>
-                            <div style={{fontSize:10, color:done?GREEN:active?CYAN:'#334455', fontFamily:'monospace', fontWeight:done||active?700:400}}>{s.icon} {s.label}</div>
-                            <div style={{fontSize:8, color:'#1a2840', marginTop:1}}>{s.desc}</div>
-                          </div>
-                          {done && <span style={{fontSize:8,color:`${GREEN}88`,letterSpacing:1}}>DONE</span>}
-                          {active && <span style={{fontSize:8,color:`${CYAN}88`,letterSpacing:1}}>RUNNING…</span>}
+
+                          {/* Inline log output — only shown when running or errored and has lines */}
+                          {(isActive || st==='error') && logs.length > 0 && (
+                            <div style={{ background:'#030508', borderTop:`1px solid ${BORDER}`, padding:'8px 14px', maxHeight:120, overflowY:'auto', fontFamily:'monospace', fontSize:8 }}>
+                              {logs.slice(-40).map((line, li) => {
+                                const cl = classifyScanLine(line);
+                                const lineColor = {
+                                  open:'#00ff88', vuln:'#ff4466', err:'#ff4466', warn:'#ffaa00',
+                                  ok:'#00cc66', head:CYAN, done:GREEN, info:'#445566',
+                                  script:'#778899', th:'#556677', out:'#445566', dim:'#223344',
+                                }[cl.type] || '#445566';
+                                return (
+                                  <div key={li} style={{ color:lineColor, lineHeight:1.6, whiteSpace:'pre-wrap', wordBreak:'break-all' }}>
+                                    {cl.text}
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+
+                          {/* Summary last line when done */}
+                          {st==='done' && logs.length > 0 && (
+                            <div style={{ background:'#030508', borderTop:`1px solid ${BORDER}`, padding:'4px 14px', fontFamily:'monospace', fontSize:8, color:`${GREEN}88` }}>
+                              ✓ {logs[logs.length - 1]}
+                            </div>
+                          )}
                         </div>
                       );
                     })}
                   </div>
 
-                  {/* Overall progress bar */}
-                  <div style={{marginBottom:20}}>
-                    <div style={{display:'flex',justifyContent:'space-between',marginBottom:6}}>
-                      <span style={{fontSize:8,color:'#334455',fontFamily:'monospace'}}>PROGRESS</span>
-                      <span style={{fontSize:8,color:CYAN,fontFamily:'monospace'}}>{completedIds.size} / 10 steps</span>
-                    </div>
-                    <div style={{height:4,background:BORDER,borderRadius:2,overflow:'hidden'}}>
-                      <div style={{height:'100%',width:`${(completedIds.size/10)*100}%`,background:`linear-gradient(90deg,${CYAN},${GREEN})`,transition:'width 0.5s',boxShadow:`0 0 8px ${GREEN}`}} />
-                    </div>
-                  </div>
-
-                  {/* Action button */}
-                  {allReady ? (
-                    <button onClick={() => { saveWizard(4); setLeftOpen(false); setView('scan'); }}
-                      style={{ width:'100%', padding:'14px', background:`linear-gradient(135deg,#003318,#005528)`, border:`2px solid ${GREEN}`, color:GREEN, borderRadius:8, cursor:'pointer', fontSize:14, fontFamily:'monospace', fontWeight:700, letterSpacing:2 }}>
+                  {/* Final CTA */}
+                  {allStepsDone ? (
+                    <button onClick={() => { saveWizard(11); setLeftOpen(false); setView('scan'); }}
+                      style={{ width:'100%', padding:'14px', background:`linear-gradient(135deg,#003318,#005528)`, border:`2px solid ${GREEN}`, color:GREEN, borderRadius:8, cursor:'pointer', fontSize:14, fontFamily:'monospace', fontWeight:700, letterSpacing:2, boxShadow:`0 0 20px ${GREEN}44` }}>
                       🚀 START SCANNING
                     </button>
-                  ) : !apisReady ? (
-                    <button onClick={() => { setLeftOpen(true); setView('setup'); runSetupStep('/install-all','Install all','install'); }}
-                      style={{ width:'100%', padding:'12px', background:`linear-gradient(135deg,#001a33,#002244)`, border:`2px solid ${CYAN}`, color:CYAN, borderRadius:8, cursor:'pointer', fontSize:12, fontFamily:'monospace', fontWeight:700, letterSpacing:1 }}>
-                      ▶ INSTALL & START SERVICES
-                    </button>
                   ) : (
-                    <button onClick={() => { setLeftOpen(true); setView('setup'); runSetupStep('/start-container','Start container','container'); }}
-                      style={{ width:'100%', padding:'12px', background:`linear-gradient(135deg,#001a33,#002244)`, border:`2px solid ${CYAN}`, color:CYAN, borderRadius:8, cursor:'pointer', fontSize:12, fontFamily:'monospace', fontWeight:700, letterSpacing:1 }}>
-                      🐳 LAUNCH SANDBOX CONTAINER
-                    </button>
+                    <div style={{ textAlign:'center', fontSize:9, color:'#1a2840', fontFamily:'monospace', padding:'8px 0' }}>
+                      Complete all 10 steps to unlock scanning
+                    </div>
                   )}
                   <div style={{textAlign:'center',marginTop:10}}>
-                    <button onClick={() => saveWizard(4)} style={{ background:'transparent', border:'none', color:'#1a2840', cursor:'pointer', fontSize:9, fontFamily:'monospace' }}>
+                    <button onClick={() => saveWizard(11)} style={{ background:'transparent', border:'none', color:'#1a2840', cursor:'pointer', fontSize:9, fontFamily:'monospace' }}>
                       skip — I know what I'm doing
                     </button>
                   </div>
