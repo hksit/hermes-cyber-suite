@@ -509,35 +509,8 @@ export default function SandboxManager({ onClose }) {
               </button>
             </div>
 
-            {/* SCAN TARGET + QUICK SCANS */}
-            <div style={{ padding:'12px 14px', flex:1, display:'flex', flexDirection:'column', gap:8 }}>
-              <div style={{ fontSize:9, color:'#334455', letterSpacing:2 }}>SCAN TARGET</div>
-              <input value={target} onChange={e=>setTarget(e.target.value)} placeholder="192.168.1.1 / localhost"
-                style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${BORDER}`, color:'#c8d8e8', padding:'7px 10px', borderRadius:4, fontSize:12, fontFamily:'monospace', outline:'none' }} />
-              <div style={{ fontSize:8, color:'#1a2a3a' }}>⚠️ Only scan systems you own or have written permission to test</div>
-
-              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginTop:4 }}>QUICK SCANS</div>
-              {QUICK_SCANS.map(s => (
-                <button key={s.label} onClick={()=>{ runScan(s.cmd(target)); setView('scan'); }} disabled={!diag.sandboxRunning||scanRunning}
-                  style={{ width:'100%', background:'#040810', border:`1px solid ${diag.sandboxRunning?BORDER+'88':BORDER}`, color:diag.sandboxRunning?'#c8d8e8':'#2a3a4a', padding:'7px 10px', borderRadius:4, cursor:diag.sandboxRunning?'pointer':'not-allowed', fontSize:10, fontFamily:'monospace', textAlign:'left', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-                  <span>{s.label}</span><span style={{ fontSize:8, color:'#334455', background:'#0d1525', padding:'2px 5px', borderRadius:3 }}>{s.tag}</span>
-                </button>
-              ))}
-
-              {/* CUSTOM COMMAND — big textarea */}
-              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginTop:4 }}>CUSTOM COMMAND</div>
-              <textarea value={customCmd} onChange={e=>setCustomCmd(e.target.value)}
-                placeholder={'nmap -sV -p 80,443 192.168.1.1\ndig example.com ANY\ncurl -I https://example.com'}
-                rows={4}
-                style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${diag.sandboxRunning?CYAN+'44':BORDER}`, color:'#c8d8e8', padding:'8px 10px', borderRadius:4, fontSize:11, fontFamily:'monospace', outline:'none', resize:'vertical', lineHeight:1.6 }}
-                onKeyDown={e=>{ if(e.key==='Enter'&&e.ctrlKey&&customCmd){ e.preventDefault(); runScan(customCmd); setView('scan'); }}}
-              />
-              <button onClick={()=>{ if(customCmd){ runScan(customCmd); setView('scan'); }}} disabled={!diag.sandboxRunning||scanRunning||!customCmd}
-                style={{ width:'100%', padding:'9px', background: diag.sandboxRunning&&customCmd ? `linear-gradient(135deg,#003310,#005522)` : '#040810', border:`2px solid ${diag.sandboxRunning&&customCmd?GREEN+'88':'#1a2840'}`, color: diag.sandboxRunning&&customCmd ? GREEN : '#2a3a4a', borderRadius:6, cursor: diag.sandboxRunning&&customCmd?'pointer':'not-allowed', fontSize:12, fontFamily:'monospace', fontWeight:700, transition:'all 0.2s' }}>
-                ▶ RUN COMMAND {customCmd ? '' : '(type command above)'}
-              </button>
-              <div style={{ fontSize:8, color:'#334455' }}>Ctrl+Enter to run · output appears in Scan Output tab</div>
-            </div>
+            {/* Left panel spacer — scan controls moved to right panel bottom */}
+            <div style={{ flex:1 }} />
           </div>
 
           {/* ── RIGHT PANEL: tabbed terminal ── */}
@@ -688,10 +661,51 @@ export default function SandboxManager({ onClose }) {
               </div>
             )}
 
-            {/* Footer */}
-            <div style={{ borderTop:`1px solid ${BORDER}`, padding:'4px 14px', background:BG3, display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-              <span style={{ fontSize:8, color:'#1a2840', fontFamily:'monospace' }}>Allowed tools: nmap · subfinder · whatweb · nikto · masscan · dnsrecon · amass · curl</span>
-              {scanRunning && <span style={{ fontSize:9, color:CYAN }}>⏳ Scan running...</span>}
+            {/* ── SCAN CONTROLS — always visible at bottom of right panel ── */}
+            <div style={{ borderTop:`1px solid ${BORDER}`, background:BG3, padding:'10px 14px', display:'flex', flexDirection:'column', gap:8 }}>
+              {/* Target + Quick Scans row */}
+              <div style={{ display:'flex', gap:8, alignItems:'flex-start', flexWrap:'wrap' }}>
+                <div style={{ display:'flex', flexDirection:'column', gap:4, minWidth:160 }}>
+                  <div style={{ fontSize:8, color:'#334455', letterSpacing:2 }}>TARGET</div>
+                  <input value={target} onChange={e=>setTarget(e.target.value)} placeholder="192.168.1.1"
+                    style={{ background:BG, border:`1px solid ${BORDER}`, color:'#c8d8e8', padding:'5px 8px', borderRadius:4, fontSize:11, fontFamily:'monospace', outline:'none', width:160 }} />
+                </div>
+                <div style={{ display:'flex', flexDirection:'column', gap:4, flex:1 }}>
+                  <div style={{ fontSize:8, color:'#334455', letterSpacing:2 }}>QUICK SCANS</div>
+                  <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>
+                    {QUICK_SCANS.map(s => (
+                      <button key={s.label} onClick={()=>{ runScan(s.cmd(target)); setView('scan'); }} disabled={!diag.sandboxRunning||scanRunning}
+                        style={{ background:'#040810', border:`1px solid ${diag.sandboxRunning?BORDER+'cc':BORDER+'44'}`, color:diag.sandboxRunning?'#c8d8e8':'#2a3a4a', padding:'4px 8px', borderRadius:4, cursor:diag.sandboxRunning?'pointer':'not-allowed', fontSize:9, fontFamily:'monospace', whiteSpace:'nowrap' }}>
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* Custom command textarea + run */}
+              <div style={{ display:'flex', gap:8, alignItems:'flex-end' }}>
+                <div style={{ flex:1 }}>
+                  <div style={{ fontSize:8, color:'#334455', letterSpacing:2, marginBottom:3 }}>CUSTOM COMMAND</div>
+                  <textarea value={customCmd} onChange={e=>setCustomCmd(e.target.value)}
+                    placeholder="nmap -sV -p 80,443 192.168.1.1   (Ctrl+Enter to run)"
+                    rows={2}
+                    style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${diag.sandboxRunning?CYAN+'44':BORDER}`, color:'#c8d8e8', padding:'6px 10px', borderRadius:4, fontSize:11, fontFamily:'monospace', outline:'none', resize:'vertical', lineHeight:1.5 }}
+                    onKeyDown={e=>{ if(e.key==='Enter'&&e.ctrlKey&&customCmd){ e.preventDefault(); runScan(customCmd); setView('scan'); }}}
+                  />
+                </div>
+                <button onClick={()=>{ if(customCmd){ runScan(customCmd); setView('scan'); }}}
+                  disabled={!diag.sandboxRunning||scanRunning||!customCmd}
+                  style={{ padding:'10px 18px', background: diag.sandboxRunning&&customCmd?`linear-gradient(135deg,#003310,#005522)`:'#040810', border:`2px solid ${diag.sandboxRunning&&customCmd?GREEN+'88':'#1a2840'}`, color: diag.sandboxRunning&&customCmd?GREEN:'#2a3a4a', borderRadius:6, cursor: diag.sandboxRunning&&customCmd?'pointer':'not-allowed', fontSize:13, fontFamily:'monospace', fontWeight:700, whiteSpace:'nowrap', transition:'all 0.2s', marginBottom:2 }}>
+                  ▶ RUN
+                </button>
+              </div>
+
+              {/* Footer info */}
+              <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+                <span style={{ fontSize:8, color:'#1a2840', fontFamily:'monospace' }}>⚠️ Only scan systems you own · Tools: nmap · nikto · dig · curl · whatweb</span>
+                {scanRunning && <span style={{ fontSize:9, color:CYAN }}>⏳ Scan running...</span>}
+              </div>
             </div>
           </div>
         </div>
