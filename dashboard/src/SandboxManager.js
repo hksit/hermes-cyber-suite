@@ -22,8 +22,8 @@ const GREEN = '#00ff88', CYAN = '#00cfff', ORANGE = '#ffaa00', RED = '#ff4466'; 
 const lc = t => ({ head:CYAN, ok:GREEN, err:RED, warn:ORANGE, cmd:'#ffd740', dim:'#334455', out:'#c8d8e8', info:'#778899' }[t] || '#c8d8e8');
 
 const QUICK_SCANS = [
-  { label: '🔍 Nmap Quick Scan',   cmd: t => `nmap -sV -F ${t}`,            tag: 'RECON' },
-  { label: '🛡️  Nmap Vuln Scripts', cmd: t => `nmap -sV --script vuln ${t}`, tag: 'VULN'  },
+  { label: '🔍 Nmap Quick Scan',   cmd: t => `nmap -sV -F -Pn ${t}`,            tag: 'RECON' },
+  { label: '🛡️  Nmap Vuln Scripts', cmd: t => `nmap -sV --script vuln -Pn ${t}`, tag: 'VULN'  },
   { label: '🌐 Subfinder',         cmd: t => `subfinder -d ${t}`,           tag: 'RECON' },
   { label: '🕵️  WhatWeb',          cmd: t => `whatweb ${t}`,                tag: 'WEB'   },
   { label: '🔥 Nikto Web Scan',    cmd: t => `nikto -h ${t}`,               tag: 'WEB'   },
