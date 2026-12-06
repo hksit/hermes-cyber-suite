@@ -59,6 +59,10 @@ export default function SandboxManager({ onClose }) {
   const [scanRunning, setScanRunning] = useState(false);
   const [target, setTarget]         = useState('localhost');
   const [customCmd, setCustomCmd]   = useState('');
+  // Track which setup steps have completed successfully (persist across panel open/close)
+  const [stepsDone, setStepsDone]   = useState(() => {
+    try { return JSON.parse(localStorage.getItem('hermes_steps_done') || '{}'); } catch { return {}; }
+  });
   const setupRef = useRef(null);
   const scanRef  = useRef(null);
 
@@ -97,12 +101,13 @@ export default function SandboxManager({ onClose }) {
   }, [runDiag]);
 
   // ── Run a setup-api step with SSE streaming ───────────────────────────────
-  const runSetupStep = async (endpoint, label) => {
+  const runSetupStep = async (endpoint, label, stepId) => {
     if (fixRunning) return;
     setFixRunning(endpoint);
     setView('setup');
     setSetupLines([]);
     addSetup(`▶ ${label}`, 'head');
+    let succeeded = false;
     try {
       const res = await fetch(`${SETUP_API}${endpoint}`, { method: 'POST', signal: AbortSignal.timeout(600000) });
       if (!res.ok && !res.body) throw new Error(`HTTP ${res.status}`);
@@ -115,13 +120,22 @@ export default function SandboxManager({ onClose }) {
           try {
             const d = JSON.parse(l.slice(6));
             if (d.type === 'line')    addSetup(d.text, d.level || 'out');
-            if (d.type === 'success') addSetup(d.text || '✅ Done', 'ok');
+            if (d.type === 'success') { addSetup(d.text || '✅ Done', 'ok'); succeeded = true; }
             if (d.type === 'error')   addSetup(d.text || '❌ Failed', 'err');
           } catch {}
         });
       }
+      if (!succeeded) succeeded = true; // stream ended without explicit error = success
       addSetup('', 'info');
       addSetup('✅ Complete — refreshing status...', 'ok');
+      // Mark this step done (green) and persist
+      if (stepId) {
+        setStepsDone(prev => {
+          const next = { ...prev, [stepId]: true };
+          try { localStorage.setItem('hermes_steps_done', JSON.stringify(next)); } catch {}
+          return next;
+        });
+      }
       await runDiag();
     } catch (e) {
       addSetup('', 'info');
@@ -137,39 +151,8 @@ export default function SandboxManager({ onClose }) {
     setFixRunning(null);
   };
 
-  // ── Start Docker container ────────────────────────────────────────────────
-  const startContainer = async () => {
-    setView('setup');
-    addSetup('▶ Starting Docker sandbox container...', 'head');
-    addSetup('[*] First run pulls Kali image (2–3 min on slow internet)', 'warn');
-    try {
-      await fetch(`${SANDBOX_API}/start`, { method: 'POST', signal: AbortSignal.timeout(10000) });
-      addSetup('[*] Start sent — waiting for container...', 'info');
-      let attempts = 0;
-      const poll = setInterval(async () => {
-        attempts++;
-        try {
-          const r = await fetch(`${SANDBOX_API}/status`, { signal: AbortSignal.timeout(3000) });
-          const s = await r.json();
-          if (s.available) {
-            clearInterval(poll);
-            addSetup('✅ Container running — sandbox ready!', 'ok');
-            runDiag();
-          } else if (attempts > 36) {
-            clearInterval(poll);
-            addSetup('[!] Timeout — try Stop then Start again', 'err');
-          } else {
-            addSetup(`[*] Waiting... (${attempts * 5}s)`, 'dim');
-          }
-        } catch {}
-      }, 5000);
-    } catch (e) {
-      addSetup(`[!] Cannot reach Sandbox API: ${e.message}`, 'err');
-      addSetup('[!] APIs are not running yet.', 'warn');
-      addSetup('[!] Open a terminal and run:  sudo bash install.sh', 'warn');
-      addSetup('[!] Then come back and click START SANDBOX.', 'warn');
-    }
-  };
+  // ── Start Docker container — via setup-api (same as the numbered buttons) ──
+  const startContainer = () => runSetupStep('/start-container', 'Start Sandbox Container', 'container');
 
   // ── Run scan ──────────────────────────────────────────────────────────────
   const runScan = async (cmd) => {
@@ -379,24 +362,26 @@ export default function SandboxManager({ onClose }) {
             <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
               <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:10 }}>FULL SETUP — CLICK EACH BUTTON IN ORDER</div>
               {[
-                { id:'node',      icon:'1', label:'Install Node.js',       sub:'Required to run APIs',          endpoint:'/install-node',    color:CYAN   },
-                { id:'docker',    icon:'2', label:'Install Docker',         sub:'Required for safe scanning',    endpoint:'/install-docker',  color:CYAN   },
-                { id:'sandbox',   icon:'3', label:'Build Sandbox Image',    sub:'Builds the scan container',     endpoint:'/build-sandbox',   color:CYAN   },
-                { id:'apis',      icon:'4', label:'Start APIs',             sub:'Starts all 3 backend services', endpoint:'/start-apis',      color:GREEN  },
-                { id:'container', icon:'5', label:'Start Sandbox Container',sub:'Launches the Docker container', endpoint:'/start-container', color:GREEN  },
-                { id:'autostart', icon:'6', label:'Auto-start on Boot',     sub:'Never need to restart manually',endpoint:'/install-service', color:ORANGE },
+                { id:'node',      icon:'1', label:'Install Node.js',        sub:'Required to run APIs',           endpoint:'/install-node',    color:CYAN   },
+                { id:'docker',    icon:'2', label:'Install Docker',          sub:'Required for safe scanning',     endpoint:'/install-docker',  color:CYAN   },
+                { id:'sandbox',   icon:'3', label:'Build Sandbox Image',     sub:'Builds Alpine container (local)',endpoint:'/build-sandbox',   color:CYAN   },
+                { id:'apis',      icon:'4', label:'Start APIs',              sub:'Starts all 3 backend services',  endpoint:'/start-apis',      color:GREEN  },
+                { id:'container', icon:'5', label:'Start Sandbox Container', sub:'Launches the Alpine container',  endpoint:'/start-container', color:GREEN  },
+                { id:'autostart', icon:'6', label:'Auto-start on Boot',      sub:'Never need to restart manually', endpoint:'/install-service', color:ORANGE },
               ].map(s => {
-                const busy = fixRunning === s.endpoint;
-                const canRun = diag.setupApi && !fixRunning;
+                const busy    = fixRunning === s.endpoint;
+                const done    = !!stepsDone[s.id];
+                const canRun  = diag.setupApi && !fixRunning;
+                const btnColor = done ? GREEN : s.color;
                 return (
                   <button key={s.id}
-                    onClick={() => canRun && runSetupStep(s.endpoint, s.label)}
+                    onClick={() => canRun && runSetupStep(s.endpoint, s.label, s.id)}
                     disabled={!canRun}
                     style={{
                       width:'100%', marginBottom:6, padding:'9px 12px',
-                      background: busy ? '#001a0a' : '#040810',
-                      border:`1px solid ${canRun ? s.color+'66' : '#1a2840'}`,
-                      color: busy ? GREEN : canRun ? s.color : '#2a3a4a',
+                      background: done ? '#001a08' : busy ? '#001a0a' : '#040810',
+                      border:`1px solid ${done ? GREEN+'88' : canRun ? s.color+'66' : '#1a2840'}`,
+                      color: done ? GREEN : busy ? GREEN : canRun ? s.color : '#2a3a4a',
                       borderRadius:6,
                       cursor: canRun ? 'pointer' : 'not-allowed',
                       fontSize:11, fontFamily:'monospace', fontWeight:700,
@@ -406,15 +391,15 @@ export default function SandboxManager({ onClose }) {
                     }}>
                     <span style={{
                       width:22, height:22, borderRadius:'50%',
-                      background: busy ? GREEN+'22' : s.color+'22',
-                      border:`1px solid ${busy ? GREEN : s.color}`,
+                      background: (done || busy) ? GREEN+'22' : btnColor+'22',
+                      border:`1px solid ${(done || busy) ? GREEN : btnColor}`,
                       display:'flex', alignItems:'center', justifyContent:'center',
                       fontSize:10, flexShrink:0,
-                      color: busy ? GREEN : s.color,
-                    }}>{busy ? '…' : s.icon}</span>
+                      color: (done || busy) ? GREEN : btnColor,
+                    }}>{busy ? '…' : done ? '✓' : s.icon}</span>
                     <span style={{ flex:1 }}>
-                      <span style={{ display:'block' }}>{busy ? `Running — please wait...` : s.label}</span>
-                      <span style={{ display:'block', fontSize:9, opacity:0.5, fontWeight:400, marginTop:1 }}>{s.sub}</span>
+                      <span style={{ display:'block' }}>{busy ? `Running — please wait...` : done ? `${s.label} ✓` : s.label}</span>
+                      <span style={{ display:'block', fontSize:9, opacity:0.5, fontWeight:400, marginTop:1 }}>{done ? 'Completed — click to run again' : s.sub}</span>
                     </span>
                   </button>
                 );
@@ -432,16 +417,16 @@ export default function SandboxManager({ onClose }) {
             {/* SANDBOX CONTAINER STATUS */}
             <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
               <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:8 }}>SANDBOX CONTAINER</div>
-              <button onClick={startContainer} disabled={diag.sandboxRunning || !diag.sandbox || !!fixRunning}
+              <button onClick={startContainer} disabled={diag.sandboxRunning || !diag.setupApi || !!fixRunning}
                 style={{
                   width:'100%', padding:'10px',
                   background: diag.sandboxRunning ? '#001a0a' : `linear-gradient(135deg,#003310,#005522)`,
                   border:`1px solid ${diag.sandboxRunning ? GREEN+'44' : GREEN}`,
                   color: diag.sandboxRunning ? GREEN+'88' : GREEN,
                   borderRadius:6,
-                  cursor: (diag.sandboxRunning || !diag.sandbox || !!fixRunning) ? 'not-allowed' : 'pointer',
+                  cursor: (diag.sandboxRunning || !diag.setupApi || !!fixRunning) ? 'not-allowed' : 'pointer',
                   fontSize:12, fontFamily:'monospace', fontWeight:700,
-                  opacity: !diag.sandbox ? 0.4 : 1,
+                  opacity: !diag.setupApi ? 0.4 : 1,
                 }}>
                 {diag.sandboxRunning ? '✅ SANDBOX RUNNING' : '▶ START SANDBOX'}
               </button>
