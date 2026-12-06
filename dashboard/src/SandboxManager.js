@@ -92,6 +92,17 @@ export default function SandboxManager({ onClose }) {
       docker = null; // unknown
     }
     setDiag({ checking: false, sandbox, checkApi, setupApi, docker, sandboxRunning, sandboxStatus });
+    // Auto-mark steps done based on what's detected online
+    setStepsDone(prev => {
+      const next = { ...prev };
+      if (sandbox)   next.node   = true; // APIs running = Node.js installed
+      if (sandbox)   next.docker = true; // APIs running = Docker installed
+      if (sandboxRunning) next.sandbox = true; // container running = image built
+      if (sandbox && checkApi && setupApi) next.apis = true; // all 3 APIs online
+      if (sandboxRunning) next.container = true; // container running
+      try { localStorage.setItem('hermes_steps_done', JSON.stringify(next)); } catch {}
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -306,8 +317,12 @@ export default function SandboxManager({ onClose }) {
             <div style={{ fontSize:9, color:'#334455', marginTop:1 }}>Tools run inside an isolated container — your host PC is never affected</div>
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-            <span style={{ display:'inline-block', width:7, height:7, borderRadius:'50%', background:statusColor, boxShadow:`0 0 8px ${statusColor}` }} />
-            <span style={{ fontSize:10, color:statusColor, fontFamily:'monospace' }}>{statusText}</span>
+            {/* Clickable status badge — opens Diagnostics tab */}
+            <button onClick={()=>setView('diag')} style={{ background: `${statusColor}18`, border:`1px solid ${statusColor}66`, borderRadius:5, padding:'4px 10px', cursor:'pointer', display:'flex', alignItems:'center', gap:6 }}>
+              <span style={{ display:'inline-block', width:7, height:7, borderRadius:'50%', background:statusColor, boxShadow:`0 0 8px ${statusColor}`, animation: problems.length && !diag.sandboxRunning ? 'pulse 1.5s infinite' : 'none' }} />
+              <span style={{ fontSize:10, color:statusColor, fontFamily:'monospace', fontWeight:700 }}>{statusText}</span>
+              {problems.length > 0 && !diag.sandboxRunning && <span style={{ fontSize:9, color:statusColor, opacity:0.7 }}>→ click to fix</span>}
+            </button>
             <button onClick={runDiag} title="Refresh" style={{ background:'transparent', border:`1px solid ${BORDER}`, color:'#445566', padding:'3px 7px', borderRadius:3, cursor:'pointer', fontSize:10 }}>↻</button>
             <button onClick={onClose} style={{ background:'transparent', border:`1px solid ${BORDER}`, color:'#445566', padding:'4px 10px', borderRadius:4, cursor:'pointer', fontSize:12 }}>✕</button>
           </div>
@@ -419,16 +434,18 @@ export default function SandboxManager({ onClose }) {
               <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:8 }}>SANDBOX CONTAINER</div>
               <button onClick={startContainer} disabled={diag.sandboxRunning || !diag.setupApi || !!fixRunning}
                 style={{
-                  width:'100%', padding:'10px',
-                  background: diag.sandboxRunning ? '#001a0a' : `linear-gradient(135deg,#003310,#005522)`,
-                  border:`1px solid ${diag.sandboxRunning ? GREEN+'44' : GREEN}`,
-                  color: diag.sandboxRunning ? GREEN+'88' : GREEN,
-                  borderRadius:6,
-                  cursor: (diag.sandboxRunning || !diag.setupApi || !!fixRunning) ? 'not-allowed' : 'pointer',
-                  fontSize:12, fontFamily:'monospace', fontWeight:700,
+                  width:'100%', padding:'12px',
+                  background: diag.sandboxRunning ? 'linear-gradient(135deg,#002a10,#004420)' : fixRunning==='/start-container' ? '#001508' : `linear-gradient(135deg,#003310,#005522)`,
+                  border:`2px solid ${diag.sandboxRunning ? GREEN : fixRunning==='/start-container' ? GREEN+'44' : GREEN+'88'}`,
+                  color: diag.sandboxRunning ? GREEN : fixRunning==='/start-container' ? GREEN+'88' : GREEN,
+                  borderRadius:8,
+                  cursor: (diag.sandboxRunning || !diag.setupApi || !!fixRunning) ? 'default' : 'pointer',
+                  fontSize:13, fontFamily:'monospace', fontWeight:700,
                   opacity: !diag.setupApi ? 0.4 : 1,
+                  boxShadow: diag.sandboxRunning ? `0 0 20px ${GREEN}44` : 'none',
+                  transition:'all 0.3s',
                 }}>
-                {diag.sandboxRunning ? '✅ SANDBOX RUNNING' : '▶ START SANDBOX'}
+                {diag.sandboxRunning ? '✅ SANDBOX RUNNING' : fixRunning==='/start-container' ? '⏳ Starting container...' : '▶ START SANDBOX'}
               </button>
               <button onClick={() => fetch(`${SANDBOX_API}/stop`,{method:'POST'}).then(runDiag)}
                 disabled={!diag.sandboxRunning}
