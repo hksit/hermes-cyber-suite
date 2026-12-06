@@ -98,8 +98,8 @@ export default function SandboxManager({ onClose }) {
   const addScan  = (text, type = 'info') => setScanLines(o  => [...o, { text, type, ts: new Date().toLocaleTimeString(), ...( type==='out' ? classifyScanLine(text) : {text,type} ) }]);
 
   // ── Run full diagnostic ───────────────────────────────────────────────────
-  const runDiag = useCallback(async () => {
-    setDiag(d => ({ ...d, checking: true }));
+  const runDiag = useCallback(async (isFirst = false) => {
+    if (isFirst) setDiag(d => ({ ...d, checking: true })); // spinner only on first load, not on poll
     const [sandbox, checkApi, setupApi] = await Promise.all([
       checkPort(`${SANDBOX_API}/health`),
       checkPort(`${CHECK_API}/health`),
@@ -114,9 +114,18 @@ export default function SandboxManager({ onClose }) {
         docker = true;
       } catch { docker = false; }
     } else {
-      docker = null; // unknown
+      docker = null;
     }
-    setDiag({ checking: false, sandbox, checkApi, setupApi, docker, sandboxRunning, sandboxStatus });
+    // Only update state if something changed — prevents unnecessary re-renders / flicker
+    setDiag(prev => {
+      if (prev.checking === false &&
+          prev.sandbox === sandbox &&
+          prev.checkApi === checkApi &&
+          prev.setupApi === setupApi &&
+          prev.sandboxRunning === sandboxRunning &&
+          prev.docker === docker) return prev; // no change, skip re-render
+      return { checking: false, sandbox, checkApi, setupApi, docker, sandboxRunning, sandboxStatus };
+    });
     // Auto-mark steps done based on what's detected online
     setStepsDone(prev => {
       const next = { ...prev };
@@ -131,8 +140,8 @@ export default function SandboxManager({ onClose }) {
   }, []);
 
   useEffect(() => {
-    runDiag();
-    const iv = setInterval(runDiag, 5000);
+    runDiag(true);
+    const iv = setInterval(() => runDiag(false), 5000);
     return () => clearInterval(iv);
   }, [runDiag]);
 
