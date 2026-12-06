@@ -358,14 +358,35 @@ async function startSandboxContainer(res) {
   const r = await run(res, 'docker', [
     'run', '-d',
     '--name', 'hermes-sandbox-run',
+
+    // ── NETWORK: host mode needed for raw packet scanning (nmap -sS etc)
     '--network', 'host',
     '--cap-add', 'NET_ADMIN',
     '--cap-add', 'NET_RAW',
+
+    // ── RESOURCE LIMITS: prevent container consuming all system resources
+    '--memory', '2g',           // max 2GB RAM
+    '--memory-swap', '2g',      // no swap (prevents swap exhaustion)
+    '--cpus', '2',              // max 2 CPU cores
+    '--pids-limit', '200',      // max 200 processes (stops fork bombs)
+    '--shm-size', '256m',
+
+    // ── FILESYSTEM SECURITY: read-only root, only /results and /tmp writable
+    '--read-only',                        // root filesystem is READ-ONLY
+    '--tmpfs', '/tmp:size=512m,noexec',   // /tmp writable but no execute
+    '--tmpfs', '/run:size=64m,noexec',    // /run writable but no execute
+    '-v', `${outputDir}:/results`,        // only save folder mounted writable
+
+    // ── KERNEL SECURITY: drop all dangerous capabilities
+    '--cap-drop', 'ALL',
+    '--cap-add', 'NET_ADMIN',   // re-add only what scanning needs
+    '--cap-add', 'NET_RAW',
+    '--cap-add', 'NET_BIND_SERVICE',
+    '--security-opt', 'no-new-privileges', // prevent privilege escalation
+    '--security-opt', 'seccomp=unconfined', // needed for nmap raw sockets
+
+    // ── NO ACCESS to host filesystem except /results
     '--restart', 'unless-stopped',
-    '--memory', '2g',          // 2GB RAM limit
-    '--cpus', '2',             // 2 CPU cores
-    '--shm-size', '256m',      // shared memory for tools
-    '-v', `${outputDir}:/results`,  // shared folder: saves to ~/hermes-scan-results on Kali
     'hermes-sandbox:latest',
   ]);
 
