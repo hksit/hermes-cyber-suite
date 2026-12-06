@@ -111,6 +111,18 @@ export default function SandboxManager({ onClose }) {
     return () => clearInterval(iv);
   }, [runDiag]);
 
+  // ── Auto-start container when APIs are ready but container is stopped ─────
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStarted.current) return;
+    if (diag.checking) return;
+    if (!diag.sandbox || !diag.setupApi) return; // APIs not ready yet
+    if (diag.sandboxRunning) return; // already running
+    // All APIs online but container stopped — start it automatically
+    autoStarted.current = true;
+    runSetupStep('/start-container', 'Auto-starting sandbox container', 'container');
+  }, [diag.checking, diag.sandbox, diag.setupApi, diag.sandboxRunning]); // eslint-disable-line
+
   // ── Run a setup-api step with SSE streaming ───────────────────────────────
   const runSetupStep = async (endpoint, label, stepId) => {
     if (fixRunning) return;
@@ -373,9 +385,11 @@ export default function SandboxManager({ onClose }) {
               )}
             </div>
 
-            {/* SETUP STEPS */}
+            {/* SETUP STEPS — only show if something is not done */}
             <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
-              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:10 }}>FULL SETUP — CLICK EACH BUTTON IN ORDER</div>
+              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:10 }}>
+                {diag.sandboxRunning ? 'SYSTEM STATUS' : 'FULL SETUP — CLICK EACH BUTTON IN ORDER'}
+              </div>
               {[
                 { id:'node',      icon:'1', label:'Install Node.js',        sub:'Required to run APIs',           endpoint:'/install-node',    color:CYAN   },
                 { id:'docker',    icon:'2', label:'Install Docker',          sub:'Required for safe scanning',     endpoint:'/install-docker',  color:CYAN   },
@@ -432,6 +446,12 @@ export default function SandboxManager({ onClose }) {
             {/* SANDBOX CONTAINER STATUS */}
             <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
               <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:8 }}>SANDBOX CONTAINER</div>
+              {/* Auto-starting notice */}
+              {!diag.sandboxRunning && diag.setupApi && fixRunning === '/start-container' && (
+                <div style={{ fontSize:10, color:GREEN, padding:'6px 8px', background:'#001a08', borderRadius:5, border:`1px solid ${GREEN}44`, marginBottom:8, fontFamily:'monospace' }}>
+                  ⏳ Auto-starting sandbox container...
+                </div>
+              )}
               <button onClick={startContainer} disabled={diag.sandboxRunning || !diag.setupApi || !!fixRunning}
                 style={{
                   width:'100%', padding:'12px',
