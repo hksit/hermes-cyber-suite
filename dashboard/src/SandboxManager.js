@@ -574,6 +574,14 @@ export default function SandboxManager({ onClose }) {
               saveWizard(1);
             };
 
+            // First step the user should act on — gets the big highlighted RUN button
+            const firstPendingIdx = INSTALL_STEPS.findIndex((s, i) => {
+              const st = stepStates[s.id] || 'idle';
+              const allPriorDone = INSTALL_STEPS.slice(0, i).every(p => stepStates[p.id] === 'done');
+              const isLocked = i > 0 && !allPriorDone && st === 'idle';
+              return (st === 'idle' || st === 'error') && !isLocked && activeStep !== s.id;
+            });
+
             return (
               <div style={{ position:'absolute', inset:0, background:'rgba(6,9,16,0.97)', zIndex:20, overflowY:'auto', padding:'20px 0' }}>
                 <div style={{ width:'100%', maxWidth:660, margin:'0 auto', padding:'0 16px' }}>
@@ -612,16 +620,17 @@ export default function SandboxManager({ onClose }) {
                       const logs = stepLogs[s.id] || [];
                       const isActive = activeStep === s.id;
                       const allPriorDone = INSTALL_STEPS.slice(0, i).every(p => stepStates[p.id] === 'done');
-                      // Step 1 always unlocked; rest unlock when all prior done
+                      // Step 1 (i=0) always unlocked; rest need all prior done
                       const locked = i > 0 && !allPriorDone && st === 'idle';
-                      // Next step to run = first idle unlocked step
-                      const isNext = st === 'idle' && !locked && !isActive;
+                      // isNext = this is THE step the user should click next
+                      const isNext = i === firstPendingIdx && !isActive;
 
-                      const borderCol = st==='done'?`${GREEN}55`:st==='error'?`${RED}55`:isActive?`${CYAN}66`:isNext?`${CYAN}33`:BORDER;
-                      const rowBg    = st==='done'?`${GREEN}09`:st==='error'?`${RED}09`:isActive?`${CYAN}0d`:isNext?`${CYAN}06`:'transparent';
+                      const borderCol = st==='done'?`${GREEN}55`:st==='error'?`${RED}55`:isActive?`${CYAN}66`:isNext?`${GREEN}55`:locked?'#0d1520':BORDER;
+                      const rowBg    = st==='done'?`${GREEN}09`:st==='error'?`${RED}09`:isActive?`${CYAN}0d`:isNext?`${GREEN}08`:locked?'transparent':'transparent';
+                      const cardOpacity = locked ? 0.35 : 1;
 
                       return (
-                        <div key={s.id} style={{ background:BG3, border:`2px solid ${borderCol}`, borderRadius:10, overflow:'hidden', transition:'border-color 0.3s, box-shadow 0.3s', boxShadow: isNext?`0 0 12px ${CYAN}22`:isActive?`0 0 16px ${CYAN}44`:'none' }}>
+                        <div key={s.id} style={{ background:BG3, border:`2px solid ${borderCol}`, borderRadius:10, overflow:'hidden', transition:'border-color 0.3s, box-shadow 0.3s, opacity 0.3s', boxShadow: isNext?`0 0 16px ${GREEN}33`:isActive?`0 0 16px ${CYAN}44`:'none', opacity: cardOpacity }}>
 
                           {/* Running progress bar across top */}
                           {isActive && (
@@ -633,24 +642,24 @@ export default function SandboxManager({ onClose }) {
 
                             {/* Status circle */}
                             <div style={{ width:32, height:32, borderRadius:'50%', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center',
-                              background: st==='done'?GREEN:st==='error'?RED:isActive?`${CYAN}33`:isNext?`${CYAN}18`:'transparent',
-                              border:`2px solid ${st==='done'?GREEN:st==='error'?RED:isActive?CYAN:isNext?CYAN:locked?'#1a2840':'#2a3a4a'}`,
-                              boxShadow: st==='done'?`0 0 10px ${GREEN}66`:isActive?`0 0 12px ${CYAN}88`:isNext?`0 0 8px ${CYAN}44`:st==='error'?`0 0 10px ${RED}66`:'none',
+                              background: st==='done'?GREEN:st==='error'?RED:isActive?`${CYAN}33`:isNext?`${GREEN}22`:'transparent',
+                              border:`2px solid ${st==='done'?GREEN:st==='error'?RED:isActive?CYAN:isNext?GREEN:'#1e2a38'}`,
+                              boxShadow: st==='done'?`0 0 10px ${GREEN}66`:isActive?`0 0 12px ${CYAN}88`:isNext?`0 0 10px ${GREEN}55`:st==='error'?`0 0 10px ${RED}66`:'none',
                               fontSize:14, transition:'all 0.3s',
                             }}>
                               {st==='done'  && <span style={{color:'#000',fontWeight:900,fontSize:14}}>✓</span>}
                               {st==='error' && <span style={{color:'#fff',fontWeight:900,fontSize:12}}>✗</span>}
                               {isActive     && <span style={{color:CYAN,fontSize:14,display:'inline-block',animation:'spin 1s linear infinite'}}>⟳</span>}
-                              {(st==='idle' || !st) && !isActive && <span style={{color:locked?'#1a2840':isNext?CYAN:'#3a4a5a',fontSize:11,fontWeight:700}}>{i+1}</span>}
+                              {(st==='idle' || !st) && !isActive && <span style={{color:isNext?GREEN:'#3a4a5a',fontSize:11,fontWeight:700}}>{i+1}</span>}
                             </div>
 
                             {/* Label & desc */}
                             <div style={{ flex:1, minWidth:0 }}>
-                              <div style={{ fontSize:11, fontFamily:'monospace', fontWeight:700,
-                                color: st==='done'?GREEN:st==='error'?RED:isActive?CYAN:locked?'#2a3a4a':isNext?'#aaccdd':'#556677' }}>
+                              <div style={{ fontSize:11, fontFamily:'monospace', fontWeight: isNext||isActive||st!=='idle' ? 700 : 500,
+                                color: st==='done'?GREEN:st==='error'?RED:isActive?CYAN:isNext?'#ccffcc':'#445566' }}>
                                 {s.icon} {s.label}
                               </div>
-                              <div style={{ fontSize:9, color: locked?'#1a2840':isActive?`${CYAN}88`:'#334455', marginTop:2 }}>{s.desc}</div>
+                              <div style={{ fontSize:9, color: isActive?`${CYAN}88`:isNext?'#447744':'#2a3a4a', marginTop:2 }}>{s.desc}</div>
                             </div>
 
                             {/* Action buttons */}
