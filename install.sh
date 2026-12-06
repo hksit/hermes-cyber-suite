@@ -36,6 +36,19 @@ echo -e "    Installing for user: ${B}$REAL_USER${N}"
 echo ""
 
 # ═══════════════════════════════════════════════════════════════════════
+hdr "STEP 0 — Pull latest code from GitHub"
+# ═══════════════════════════════════════════════════════════════════════
+if [ -d "$SCRIPT_DIR/.git" ]; then
+  run "Saving any local changes and pulling latest..."
+  cd "$SCRIPT_DIR"
+  sudo -u "$REAL_USER" git stash 2>/dev/null || true
+  sudo -u "$REAL_USER" git pull --rebase 2>/dev/null && ok "Code is up to date" || warn "Git pull failed — continuing with current code"
+  cd "$SCRIPT_DIR"
+else
+  warn "Not a git repo — skipping update"
+fi
+
+# ═══════════════════════════════════════════════════════════════════════
 hdr "STEP 1 — System packages"
 # ═══════════════════════════════════════════════════════════════════════
 
