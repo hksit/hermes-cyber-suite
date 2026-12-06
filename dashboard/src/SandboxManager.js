@@ -593,6 +593,30 @@ export default function SandboxManager({ onClose }) {
                 style={{ background:'transparent', border:'none', color:'#334455', cursor:'pointer', fontSize:9, padding:'0 12px' }}>CLEAR</button>
             </div>
 
+            {/* ── SYSTEM STATUS BAR — always visible, shows health at a glance ── */}
+            <div style={{ display:'flex', alignItems:'center', gap:6, padding:'5px 14px', background:'#060910', borderBottom:`1px solid ${BORDER}`, flexShrink:0, flexWrap:'wrap' }}>
+              {[
+                { label:'Sandbox API',  ok: diag.sandbox },
+                { label:'Check API',    ok: diag.checkApi },
+                { label:'Setup API',    ok: diag.setupApi },
+                { label:'Container',    ok: diag.sandboxRunning },
+              ].map(s => (
+                <div key={s.label} style={{ display:'flex', alignItems:'center', gap:4, padding:'2px 8px', borderRadius:3, background: s.ok ? `${GREEN}11` : `${RED}11`, border:`1px solid ${s.ok?GREEN+33:RED+22}` }}>
+                  <span style={{ width:5, height:5, borderRadius:'50%', background: s.ok?GREEN:RED, boxShadow: s.ok?`0 0 4px ${GREEN}`:'none', display:'inline-block' }} />
+                  <span style={{ fontSize:8, color: s.ok?GREEN:'#ff4466', fontFamily:'monospace', letterSpacing:1 }}>{s.label}</span>
+                </div>
+              ))}
+              <div style={{ flex:1 }} />
+              {problems.length > 0 && !leftOpen && (
+                <button onClick={() => setLeftOpen(true)} style={{ fontSize:8, color:ORANGE, background:'transparent', border:`1px solid ${ORANGE}44`, borderRadius:3, padding:'2px 8px', cursor:'pointer', fontFamily:'monospace' }}>
+                  ⚠ {problems.length} issue{problems.length>1?'s':''} — click ▶ for details
+                </button>
+              )}
+              {problems.length === 0 && (
+                <span style={{ fontSize:8, color:'#1a3020', fontFamily:'monospace' }}>● All systems operational</span>
+              )}
+            </div>
+
             {/* DIAGNOSTICS TAB */}
             {view === 'diag' && (
               <div style={{ flex:1, overflowY:'auto', padding:20, fontFamily:'monospace' }}>
