@@ -97,7 +97,7 @@ export default function SandboxManager({ onClose }) {
       const next = { ...prev };
       if (sandbox)   next.node   = true; // APIs running = Node.js installed
       if (sandbox)   next.docker = true; // APIs running = Docker installed
-      if (sandboxRunning) next.sandbox = true; // container running = image built
+      if (sandbox)   next.sandbox = true; // sandbox API online = image exists & Docker works
       if (sandbox && checkApi && setupApi) next.apis = true; // all 3 APIs online
       if (sandboxRunning) next.container = true; // container running
       try { localStorage.setItem('hermes_steps_done', JSON.stringify(next)); } catch {}
