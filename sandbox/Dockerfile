@@ -11,12 +11,10 @@ LABEL description="Isolated sandbox for safe tool execution"
 RUN apk add --no-cache \
     nmap \
     nmap-scripts \
-    ncat \
     curl \
     wget \
     bind-tools \
     python3 \
-    py3-pip \
     jq \
     bash \
     perl \
@@ -24,11 +22,9 @@ RUN apk add --no-cache \
     git \
     openssl \
     whois \
-    netcat-openbsd \
     tcpdump \
     traceroute \
-    openssh-client \
-    hydra
+    openssh-client
 
 # Clean up
 RUN rm -rf /var/cache/apk/* /tmp/*
