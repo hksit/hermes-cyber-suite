@@ -71,7 +71,31 @@ export default function SandboxManager({ onClose }) {
   useEffect(() => { if (scanRef.current)  scanRef.current.scrollTop  = scanRef.current.scrollHeight;  }, [scanLines]);
 
   const addSetup = (text, type = 'info') => setSetupLines(o => [...o, { text, type, ts: new Date().toLocaleTimeString() }]);
-  const addScan  = (text, type = 'info') => setScanLines(o  => [...o, { text, type, ts: new Date().toLocaleTimeString() }]);
+  // ── Smart line classifier for pro scan output ─────────────────────────────
+  function classifyScanLine(line) {
+    if (!line || !line.trim()) return { text: line, type: 'dim', badge: null };
+    const t = line.trim();
+    // Port open
+    if (/^\d+\/\w+\s+open/.test(t))   return { text: t, type: 'open',   badge: 'OPEN'   };
+    // Port closed/filtered
+    if (/^\d+\/\w+\s+(closed|filtered)/.test(t)) return { text: t, type: 'closed', badge: 'CLOSED' };
+    // Section headers
+    if (/^Nmap scan report for/.test(t))  return { text: t, type: 'head',  badge: 'TARGET' };
+    if (/^Host is up/.test(t))            return { text: t, type: 'ok',    badge: 'UP'     };
+    if (/^PORT\s+STATE\s+SERVICE/.test(t))return { text: t, type: 'th',    badge: null     };
+    if (/^Not shown:/.test(t))            return { text: t, type: 'dim',   badge: null     };
+    if (/^Nmap done:/.test(t))            return { text: t, type: 'done',  badge: 'DONE'   };
+    if (/Starting Nmap/.test(t))          return { text: t, type: 'info',  badge: null     };
+    // Vuln / script output
+    if (/VULNERABLE|CVE-\d/i.test(t))    return { text: t, type: 'vuln',  badge: 'VULN'   };
+    if (/^\|/.test(t))                    return { text: t, type: 'script',badge: null     };
+    // Warning / note
+    if (/^(Note|Warning):/i.test(t))      return { text: t, type: 'warn',  badge: 'NOTE'   };
+    // Error
+    if (/^(error|failed|FAILED)/i.test(t))return { text: t, type: 'err',   badge: 'ERR'    };
+    return { text: t, type: 'out', badge: null };
+  }
+  const addScan  = (text, type = 'info') => setScanLines(o  => [...o, { text, type, ts: new Date().toLocaleTimeString(), ...( type==='out' ? classifyScanLine(text) : {text,type} ) }]);
 
   // ── Run full diagnostic ───────────────────────────────────────────────────
   const runDiag = useCallback(async () => {
@@ -202,8 +226,12 @@ export default function SandboxManager({ onClose }) {
     if (!diag.sandboxRunning || scanRunning || !cmd) return;
     setScanRunning(true);
     setView('scan');
-    addScan(`$ ${cmd}`, 'cmd');
-    addScan('Running in isolated container 🛡️', 'ok');
+    const startTs = new Date().toLocaleTimeString();
+    setScanLines(o => [...o,
+      { text: `─────────────────── NEW SCAN · ${startTs} ───────────────────`, type:'dim', badge:null, ts:startTs },
+      { text: `$ ${cmd}`, type:'cmd', badge:'RUN', ts:startTs },
+      { text: 'Running inside isolated container · host is never touched', type:'ok', badge:null, ts:startTs },
+    ]);
     try {
       const res = await fetch(`${SANDBOX_API}/run`, {
         method: 'POST',
@@ -219,11 +247,19 @@ export default function SandboxManager({ onClose }) {
           try {
             const d = JSON.parse(l.slice(6));
             if (d.type === 'line') {
-              // Filter noisy nmap fingerprint lines (SF:...) — not useful for humans
-              const skip = /^\s*SF:/.test(d.line) || /^Service Info:/i.test(d.line) && d.line.length > 200;
-              if (!skip) addScan(d.line, 'out');
+              const skip = /^\s*SF:/.test(d.line) || (/^Service Info:/i.test(d.line) && d.line.length > 200);
+              if (!skip) {
+                const cls = classifyScanLine(d.line);
+                setScanLines(o => [...o, { ...cls, ts: new Date().toLocaleTimeString() }]);
+              }
             }
-            if (d.type === 'done') { addScan(`✅ Done (exit ${d.code})`, 'ok'); addScan('Host PC unaffected.', 'dim'); }
+            if (d.type === 'done') {
+              const code = d.code;
+              setScanLines(o => [...o,
+                { text: `Scan complete — exit code ${code}`, type: code===0?'done':'err', badge: code===0?'DONE':'ERR', ts: new Date().toLocaleTimeString() },
+                { text: '🛡️  Container isolated · Host PC unaffected', type: 'dim', badge: null, ts: new Date().toLocaleTimeString() },
+              ]);
+            }
           } catch {}
         });
       }
@@ -666,7 +702,7 @@ export default function SandboxManager({ onClose }) {
 
             {/* SCAN OUTPUT TAB */}
             {view === 'scan' && (
-              <div ref={scanRef} style={{ flex:1, overflowY:'auto', padding:14, fontFamily:'monospace', fontSize:10, lineHeight:1.8 }}>
+              <div ref={scanRef} style={{ flex:1, overflowY:'auto', padding:14, fontFamily:'monospace', fontSize:10, lineHeight:1.7 }}>
                 {scanLines.length === 0 ? (
                   <div style={{ color:'#1a2a3a', paddingTop:40, textAlign:'center' }}>
                     <div style={{ fontSize:32, marginBottom:10 }}>🐳</div>
@@ -674,12 +710,27 @@ export default function SandboxManager({ onClose }) {
                       {diag.sandboxRunning ? 'Choose a quick scan below or type a custom command ↓' : 'Start the sandbox first, then scan'}
                     </div>
                   </div>
-                ) : scanLines.map((l,i) => (
-                  <div key={i} style={{ color:lc(l.type), display:'flex', gap:8 }}>
-                    <span style={{ color:'#1a2840', fontSize:8, flexShrink:0 }}>{l.ts}</span>
-                    <span style={{ wordBreak:'break-all' }}>{l.text}</span>
-                  </div>
-                ))}
+                ) : scanLines.map((l,i) => {
+                  const isCmd    = l.type === 'cmd';
+                  const isOpen   = l.type === 'open';
+                  const isVuln   = l.type === 'vuln';
+                  const isHead   = l.type === 'head';
+                  const isTh     = l.type === 'th';
+                  const isDone   = l.type === 'done';
+                  const isClosed = l.type === 'closed';
+                  const isScript = l.type === 'script';
+                  const rowBg = isOpen ? '#001a0a' : isVuln ? '#1a0005' : isCmd ? '#0a0d18' : isHead ? '#00111a' : 'transparent';
+                  const rowBorder = isOpen ? `1px solid ${GREEN}33` : isVuln ? `1px solid ${RED}33` : isHead ? `1px solid ${CYAN}22` : 'none';
+                  const textColor = isOpen ? GREEN : isVuln ? RED : isHead ? CYAN : isTh ? '#445566' : isDone ? GREEN : isClosed ? '#ff6644' : isCmd ? '#ffd740' : isScript ? '#bb88ff' : lc(l.type);
+                  const badgeColors = { OPEN:'#00ff88', CLOSED:'#ff6644', TARGET:'#00cfff', UP:'#00ff88', DONE:'#00ff88', VULN:'#ff4466', NOTE:'#ffaa00', ERR:'#ff4466', RUN:'#ffd740' };
+                  return (
+                    <div key={i} style={{ display:'flex', alignItems:'flex-start', gap:8, padding:'1px 6px', borderRadius:3, background:rowBg, border:rowBorder, marginBottom: isHead||isDone ? 2 : 0 }}>
+                      <span style={{ color:'#1a2840', fontSize:7, flexShrink:0, paddingTop:3, minWidth:52 }}>{l.ts}</span>
+                      {l.badge && <span style={{ fontSize:7, color:badgeColors[l.badge]||CYAN, background:(badgeColors[l.badge]||CYAN)+'18', border:`1px solid ${(badgeColors[l.badge]||CYAN)}44`, borderRadius:2, padding:'1px 4px', flexShrink:0, marginTop:2, letterSpacing:1, fontWeight:700 }}>{l.badge}</span>}
+                      <span style={{ color:textColor, wordBreak:'break-all', paddingLeft: isCmd?4:0, borderLeft: isCmd?`2px solid #ffd74066`:isScript?`2px solid #bb88ff44`:'' }}>{l.text}</span>
+                    </div>
+                  );
+                })}
               </div>
             )}
 
