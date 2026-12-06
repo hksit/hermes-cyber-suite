@@ -133,10 +133,15 @@ if docker info &>/dev/null 2>&1; then
     ok "Sandbox image already built (hermes-sandbox:latest)"
   else
     run "Building sandbox image from Dockerfile (2-5 min first time)..."
-    if docker build -t hermes-sandbox:latest "$SCRIPT_DIR/sandbox/" 2>&1; then
+    BUILD_LOG=$(docker build -t hermes-sandbox:latest "$SCRIPT_DIR/sandbox/" 2>&1)
+    BUILD_EXIT=$?
+    echo "$BUILD_LOG" | tail -20
+    if [ $BUILD_EXIT -eq 0 ]; then
       ok "Sandbox image built"
     else
-      fail "Sandbox image build failed — check Dockerfile and internet connection"
+      fail "Sandbox image build failed"
+      echo -e "${R}  Last build output:${N}"
+      echo "$BUILD_LOG" | grep -i "error\|failed\|not found" | tail -10
     fi
   fi
 else
