@@ -214,6 +214,8 @@ export default function App() {
   const [showThreatFeed, setShowThreatFeed] = useState(false);
   const [showSandbox, setShowSandbox] = useState(false);
   const [showConnection, setShowConnection] = useState(false);
+  const [setupBannerDismissed, setSetupBannerDismissed] = useState(() => localStorage.getItem('hermes_setup_dismissed') === 'true');
+  const [apisOnline, setApisOnline] = useState(null); // null=checking, true=ok, false=offline
   const [apiHost, setApiHost] = useState(() => localStorage.getItem('hermes_api_host') || 'http://127.0.0.1');
   const [apiHostInput, setApiHostInput] = useState(() => localStorage.getItem('hermes_api_host') || 'http://127.0.0.1');
   const [apiTestResult, setApiTestResult] = useState(null); // null | 'testing' | 'ok' | 'fail'
@@ -894,6 +896,24 @@ export default function App() {
     return () => clearTimeout(t);
   }, []); // eslint-disable-line
 
+  // ── Startup API health check (shows setup banner if APIs offline) ──
+  useEffect(()=>{
+    const checkApis = async () => {
+      const h = localStorage.getItem('hermes_api_host') || 'http://127.0.0.1';
+      try {
+        const r = await fetch(`${h}:7788/health`, { signal: AbortSignal.timeout(3000) });
+        setApisOnline(r.ok);
+      } catch(e) {
+        setApisOnline(false);
+      }
+    };
+    // Check immediately on load
+    checkApis();
+    // Re-check every 30 seconds
+    const interval = setInterval(checkApis, 30000);
+    return () => clearInterval(interval);
+  }, []); // eslint-disable-line
+
   const _visible = cat==='ALL'?tools:tools.filter(t=>t.cat===cat); // eslint-disable-line no-unused-vars
   const counts = {
     installed: tools.filter(t=>t.status===STATUS.INSTALLED||t.status===STATUS.RUNNING).length,
@@ -985,6 +1005,60 @@ export default function App() {
             <button onClick={()=>setUpdateModal(true)} style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:8,fontFamily:'monospace',textDecoration:'underline',padding:0}}>view log</button>
           </span>
         </div>
+      )}
+
+      {/* ══ SETUP REQUIRED BANNER — shown when APIs are offline ══ */}
+      {apisOnline === false && !setupBannerDismissed && (
+        <div style={{
+          background:'linear-gradient(135deg,#0a0f1e 0%,#061420 100%)',
+          borderBottom:'2px solid #00cfff44',
+          padding:'14px 20px',
+          display:'flex', alignItems:'center', gap:16, flexShrink:0,
+          position:'relative',
+        }}>
+          {/* Pulsing dot */}
+          <div style={{
+            width:10, height:10, borderRadius:'50%', background:'#ff4466',
+            boxShadow:'0 0 8px #ff4466', flexShrink:0,
+            animation:'pulse 1.5s ease-in-out infinite',
+          }} />
+          <div style={{flex:1}}>
+            <div style={{
+              color:'#00cfff', fontFamily:'monospace', fontWeight:'bold',
+              fontSize:12, letterSpacing:1, marginBottom:3,
+            }}>
+              ⚡ SETUP REQUIRED — APIs not running
+            </div>
+            <div style={{color:'#445566', fontSize:10, fontFamily:'monospace', lineHeight:1.5}}>
+              Click <span style={{color:'#00cfff',fontWeight:'bold'}}>Sandbox</span> in the top menu → then run the 6 setup steps in order. Takes about 5 minutes.
+              &nbsp;&nbsp;<span style={{color:'#334455'}}>Or run:</span>{' '}
+              <span style={{color:'#ffaa00', fontFamily:'monospace'}}>sudo bash ~/hermes-cyber-suite/install.sh</span>
+            </div>
+          </div>
+          <button
+            onClick={()=>{ setShowSandbox(true); }}
+            style={{
+              background:'linear-gradient(135deg,#00cfff22,#00cfff11)',
+              border:'1px solid #00cfff88', color:'#00cfff',
+              padding:'8px 18px', borderRadius:5, cursor:'pointer',
+              fontSize:11, fontFamily:'monospace', fontWeight:'bold',
+              letterSpacing:0.5, whiteSpace:'nowrap', flexShrink:0,
+              boxShadow:'0 0 10px #00cfff22',
+            }}
+          >
+            🛡️ Open Setup →
+          </button>
+          <button
+            onClick={()=>{ setSetupBannerDismissed(true); localStorage.setItem('hermes_setup_dismissed','true'); }}
+            title="Dismiss (banner returns on next reload if APIs still offline)"
+            style={{background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:14,flexShrink:0,padding:'0 4px'}}
+          >✕</button>
+        </div>
+      )}
+      {/* APIs came online — reset dismiss so banner can show again next time */}
+      {apisOnline === true && setupBannerDismissed && (
+        // silently reset dismissed flag when APIs come online
+        (() => { localStorage.removeItem('hermes_setup_dismissed'); return null; })()
       )}
 
       {/* ══ MAIN LAYOUT: icon-sidebar | slide-out tool panel | work area ══ */}
