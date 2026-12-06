@@ -218,7 +218,11 @@ export default function SandboxManager({ onClose }) {
         dec.decode(value).split('\n').filter(l => l.startsWith('data: ')).forEach(l => {
           try {
             const d = JSON.parse(l.slice(6));
-            if (d.type === 'line') addScan(d.line, 'out');
+            if (d.type === 'line') {
+              // Filter noisy nmap fingerprint lines (SF:...) — not useful for humans
+              const skip = /^\s*SF:/.test(d.line) || /^Service Info:/i.test(d.line) && d.line.length > 200;
+              if (!skip) addScan(d.line, 'out');
+            }
             if (d.type === 'done') { addScan(`✅ Done (exit ${d.code})`, 'ok'); addScan('Host PC unaffected.', 'dim'); }
           } catch {}
         });
