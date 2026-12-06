@@ -12,7 +12,7 @@ const { exec, spawn } = require('child_process');
 const os = require('os');
 
 const PORT = 7788;
-const CONTAINER_NAME = 'hermes-sandbox';
+const CONTAINER_NAME = 'hermes-sandbox-run';
 const MAX_RUNTIME_MS = 5 * 60 * 1000; // 5 minutes max per scan
 
 // ── Docker command prefix — use sudo if user not in docker group ─
