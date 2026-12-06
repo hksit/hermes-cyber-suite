@@ -17,6 +17,7 @@ const http   = require('http');
 const { spawn, execSync } = require('child_process');
 const path   = require('path');
 const fs     = require('fs');
+const os     = require('os');
 
 const PORT = 7790;
 const ROOT = path.resolve(__dirname, '..');
@@ -348,6 +349,11 @@ async function startSandboxContainer(res) {
   // Remove any stopped container
   try { execSync('docker rm -f hermes-sandbox-run 2>/dev/null'); } catch (_) {}
 
+  // Create shared output folder on host so scan results persist
+  const outputDir = `${os.homedir()}/hermes-scan-results`;
+  try { execSync(`mkdir -p "${outputDir}" && chmod 777 "${outputDir}"`); } catch (_) {}
+  line(res, `📁 Scan results folder: ${outputDir}`, 'info');
+
   line(res, 'Starting container hermes-sandbox-run...', 'info');
   const r = await run(res, 'docker', [
     'run', '-d',
@@ -356,6 +362,10 @@ async function startSandboxContainer(res) {
     '--cap-add', 'NET_ADMIN',
     '--cap-add', 'NET_RAW',
     '--restart', 'unless-stopped',
+    '--memory', '2g',          // 2GB RAM limit
+    '--cpus', '2',             // 2 CPU cores
+    '--shm-size', '256m',      // shared memory for tools
+    '-v', `${outputDir}:/results`,  // shared folder: saves to ~/hermes-scan-results on Kali
     'hermes-sandbox:latest',
   ]);
 

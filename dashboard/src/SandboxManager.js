@@ -618,6 +618,13 @@ export default function SandboxManager({ onClose }) {
                         {BASE === 'http://127.0.0.1' ? <span style={{ color:CYAN }}> (local)</span> : <span style={{ color:ORANGE }}> (remote)</span>}
                       </div>
                       <div style={{ fontSize:9, color:'#334455', marginTop:4 }}>Change in 🔌 Connection Settings button</div>
+                      {diag.sandboxRunning && (
+                        <div style={{ marginTop:8, padding:'6px 10px', background:'#001a08', borderRadius:5, border:`1px solid ${GREEN}33` }}>
+                          <div style={{ fontSize:9, color:GREEN, letterSpacing:1, marginBottom:2 }}>📁 SCAN RESULTS FOLDER</div>
+                          <div style={{ fontSize:10, color:'#c8d8e8', fontFamily:'monospace' }}>~/hermes-scan-results/</div>
+                          <div style={{ fontSize:9, color:'#334455', marginTop:2 }}>Files saved inside container at <span style={{color:CYAN}}>/results/</span> appear here on Kali</div>
+                        </div>
+                      )}
                     </div>
                   </>
                 )}
