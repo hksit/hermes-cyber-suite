@@ -597,8 +597,20 @@ export default function SandboxManager({ onClose }) {
                         ? 'All 10 steps complete — ready to scan'
                         : 'Click ▶ RUN on each step in order — read the error and use 🔧 FIX if something fails'}
                     </div>
-                    {/* Reset button — always visible so students can start fresh */}
-                    <button onClick={resetWizard} style={{ background:'transparent', border:`1px solid #1a2840`, color:'#334455', cursor:'pointer', fontSize:8, fontFamily:'monospace', padding:'3px 10px', borderRadius:3, letterSpacing:1 }}>
+                    {/* Reset button — bold red so students can always find it */}
+                    <button onClick={resetWizard} style={{
+                      background:'linear-gradient(135deg,#2a0008,#440010)',
+                      border:`2px solid ${RED}`,
+                      color:RED,
+                      cursor:'pointer',
+                      fontSize:10,
+                      fontFamily:'monospace',
+                      fontWeight:700,
+                      padding:'7px 20px',
+                      borderRadius:6,
+                      letterSpacing:2,
+                      boxShadow:`0 0 12px ${RED}44`,
+                    }}>
                       ↺ RESET ALL STEPS
                     </button>
                     {/* progress bar */}
