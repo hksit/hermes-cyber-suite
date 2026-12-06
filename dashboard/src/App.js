@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import WelcomeScreen from './WelcomeScreen';
 import { downloadReport } from './ReportGenerator';
 import ThreatFeed from './ThreatFeed';
 import AIAssistant from './AIAssistant';
@@ -175,6 +176,10 @@ const TOOL_COMMANDS = {
 };
 
 export default function App() {
+  // Welcome screen — show on first visit, skip if already welcomed
+  const [welcomed, setWelcomed] = useState(() => localStorage.getItem('hermes_welcomed') === 'true');
+  const [studentName, setStudentName] = useState(() => localStorage.getItem('hermes_student_name') || '');
+
   const [tools, setTools] = useState(() => TOOLS.map(t=>({...t,status:STATUS.PENDING,progress:0})));
   const [cat, setCat] = useState('ALL');
   const [activeTool, setActiveTool] = useState(null); // id of selected tool for tool panel
@@ -927,6 +932,15 @@ export default function App() {
     [STATUS.INSTALLED]:'#00ff88',[STATUS.RUNNING]:'#00cfff',[STATUS.FAILED]:'#ff4466'
   }[s]||'#445566');
 
+  if (!welcomed) {
+    return (
+      <WelcomeScreen onDone={(name) => {
+        setStudentName(name);
+        setWelcomed(true);
+      }} />
+    );
+  }
+
   return (
     <div style={{background:BG,height:'100vh',fontFamily:'monospace',color:'#c8d8e8',display:'flex',flexDirection:'column',overflow:'hidden'}}>
       {/* ── TOP BAR: status pills + action buttons only (no brand — brand is in sidebar) ── */}
@@ -941,7 +955,9 @@ export default function App() {
         {/* App name — right of logo, fixed width so it never wraps */}
         <div style={{padding:'0 12px',borderRight:`1px solid #0f1e30`,flexShrink:0}}>
           <div style={{fontSize:10,fontWeight:700,color:'#00ff88',letterSpacing:3,whiteSpace:'nowrap',lineHeight:1}}>HERMES AGENT</div>
-          <div style={{fontSize:6,color:'#1a2e3e',letterSpacing:2,whiteSpace:'nowrap'}}>CYBERSECURITY CONTROL CENTER</div>
+          <div style={{fontSize:6,color:'#1a2e3e',letterSpacing:2,whiteSpace:'nowrap'}}>
+            {studentName ? `STUDENT: ${studentName.toUpperCase()}` : 'CYBERSECURITY CONTROL CENTER'}
+          </div>
         </div>
 
         {/* Status pills */}

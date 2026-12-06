@@ -1,121 +1,120 @@
 # 🛡️ Hermes Cyber Suite
-**AI-Powered Penetration Testing Platform**  
-Kali Linux · Docker Sandbox · Manual & Auto Modes
+
+> Cybersecurity training platform for TAFE students — built for Kali Linux.
 
 ---
 
-## 👋 New User? Start Here
+## 🚀 Student Quick Start
 
-### First time only — 3 steps:
+**Two commands. That's it.**
 
-**Step 1 — Download the code**
 ```bash
 git clone https://github.com/hksit/hermes-cyber-suite.git
 cd hermes-cyber-suite
+bash install.sh
 ```
 
-**Step 2 — Run the installer** *(fixes everything automatically)*
-```bash
-sudo bash install.sh
-```
-
-**Step 3 — Start Hermes** *(every time you want to use it)*
-```bash
-bash START.sh
-```
-
-Then open your browser: **http://localhost:3000**
+Your browser will open automatically. Follow the wizard inside the app — no more terminal needed.
 
 ---
 
-## 🚀 Daily Use
+## 📋 What the app installs for you
 
-```bash
-# Start the app
-bash START.sh
+The app detects what's already on your system and only installs what's missing:
 
-# Stop the app
-bash stop.sh
-
-# Something broken? Run the quick fix
-sudo bash fix.sh
-```
+| Component | What it's for |
+|-----------|--------------|
+| Node.js v16+ | Runs the Hermes APIs |
+| Docker Engine | Isolated sandbox container |
+| Sandbox image | Safe environment for pentesting practice |
+| Hermes APIs | Local scan, setup, and sandbox management |
 
 ---
 
-## 🔧 Troubleshooting
+## 🖥️ System Requirements
 
-| Problem | Fix |
-|---|---|
-| `localhost:3000` not loading | `sudo bash fix.sh` |
-| "Port already in use" | `sudo bash fix.sh` |
-| Docker not working | `sudo bash install.sh` |
-| Scan not running | Check API: `curl http://localhost:7788/health` |
-| Dashboard blank/broken | `cd dashboard && npm install && npm start` |
-| Everything broken | `sudo bash install.sh` (safe to re-run) |
-
-**See all fix commands in one place:**
-```bash
-cat REQUIREMENTS.txt
-```
+| | Minimum |
+|---|---------|
+| OS | Kali Linux (any recent version), or any Debian-based Linux |
+| RAM | 4 GB |
+| Disk | 10 GB free |
+| Internet | Required for first install |
 
 ---
 
-## 📋 Before Installing (optional check)
-```bash
-# Check if your system is ready before installing
-sudo bash precheck.sh
-```
-This shows what's missing and auto-fixes what it can.
+## 🔒 Security Notice
 
----
-
-## 🛠️ What's Inside
-
-| Feature | Description |
-|---|---|
-| 🤖 **AI Pentest Pipeline** | Enter a target → AI picks tools → scans → AI analyses → bug report |
-| 🖐️ **Manual Mode** | AI plans the commands, you run them (for companies that block AI tools) |
-| 🔍 **Local Scanner** | Check your own machine for vulnerabilities |
-| 🐳 **Docker Sandbox** | All scans run safely inside an isolated Alpine container |
-| 📊 **Dashboard** | Unified dark-theme UI with all tools in one place |
-
----
-
-## ⚠️ Legal Notice
-
-> **Only test systems you own or have written permission to test.**  
+> **Always test only on systems you own or have written authorization to test.**
 > Unauthorized penetration testing is illegal in most countries.
+>
+> This tool is for **educational use only** in a controlled lab environment.
 
 ---
 
-## 🔑 API Keys (AI features)
+## 👨‍🏫 For TAFE Instructors
 
-AI features (GPT, Claude, Gemini, Groq) need API keys.  
-Add them in the app: **Settings → AI Provider**  
-Keys are stored locally in your browser only — never uploaded anywhere.
+### Distributing to students
+- Share the GitHub link above, or provide the repo on a USB drive
+- Students need internet access for the first install (Docker image ~200MB)
+- After first install, the app works fully offline
+
+### What students will see
+1. Welcome screen with their name prompt
+2. System scan — detects what's already installed
+3. Step-by-step wizard — click RUN on each step
+4. Sandbox ready — practice begins
+
+### Resetting a student environment
+Inside the app → Setup tab → **RESET** button clears all step states and re-scans.
 
 ---
 
-## 📁 File Guide
+## 🛠️ Troubleshooting
+
+**App won't open after install.sh**
+```bash
+# Restart manually
+cd ~/hermes-cyber-suite/dashboard
+npx serve -s build -l 3000 &
+# Then open http://localhost:3000
+```
+
+**Docker permission denied**
+```bash
+sudo usermod -aG docker $USER
+# Log out and back in, then retry the Docker step in the app
+```
+
+**Port 3000 already in use**
+```bash
+kill $(lsof -ti:3000)
+# Then re-run install.sh
+```
+
+---
+
+## 📁 Project Structure
 
 ```
 hermes-cyber-suite/
-├── START.sh          ← START HERE — launches everything
-├── stop.sh           ← Stop all services
-├── fix.sh            ← Fix any problem quickly
-├── install.sh        ← Full installer (run once, or to reinstall)
-├── precheck.sh       ← Check requirements before installing
-├── REQUIREMENTS.txt  ← All fix commands in one place
-├── dashboard/        ← React web UI (port 3000)
-└── sandbox/          ← Node.js APIs (ports 7788-7790)
+├── install.sh              ← Run this first
+├── dashboard/              ← React web app (student UI)
+│   ├── src/
+│   │   └── SandboxManager.js  ← Main wizard component
+│   └── build/              ← Compiled app (served on port 3000)
+└── sandbox/
+    ├── setup-api.js        ← Port 7790 — handles install steps
+    ├── sandbox-api.js      ← Port 7788 — sandbox control
+    ├── local-check-api.js  ← Port 7789 — local scan
+    └── Dockerfile          ← Sandbox container definition
 ```
 
 ---
 
-## 🆘 Still Stuck?
+## 📄 License
 
-Run this and paste the output:
-```bash
-sudo bash precheck.sh
-```
+Built for TAFE educational use. Not for commercial distribution.
+
+---
+
+*Hermes Cyber Suite — developed for cybersecurity education*
