@@ -526,10 +526,11 @@ export default function SandboxManager({ onClose }) {
               if (stepStates[step.id] === 'running') return;
               saveStepState(step.id, 'running');
               setActiveStep(step.id);
-              setStepLogs(prev => ({ ...prev, [step.id]: [] }));
+              // Show immediate feedback so student knows the click registered
+              setStepLogs(prev => ({ ...prev, [step.id]: [{ text: `▶ Starting: ${step.label}…`, level: 'head' }] }));
 
               // Use fetch+ReadableStream for POST (EventSource only does GET)
-              fetch(`http://localhost:7790${step.endpoint}`, { method: 'POST' })
+              fetch(`${SETUP_API}${step.endpoint}`, { method: 'POST' })
                 .then(res => {
                   if (!res.ok) throw new Error(`HTTP ${res.status} — setup-api may not be running`);
                   const reader = res.body.getReader();
