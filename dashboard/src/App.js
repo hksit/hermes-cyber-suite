@@ -993,7 +993,7 @@ export default function App() {
       {(updateAvailable && !updateBannerDismissed) && (
         <div style={{background:'#061200',borderBottom:`1px solid #00ff8844`,padding:'4px 16px',display:'flex',alignItems:'center',gap:10,flexShrink:0}}>
           <span style={{fontSize:9,color:'#00ff88',fontFamily:'monospace',letterSpacing:1}}>
-            ⬆ UPDATE: v{updateAvailable.localVersion} → {updateAvailable.latestCommit} &nbsp;—&nbsp; <span style={{color:'#ffaa00'}}>git pull && npm install --prefix dashboard && npm start --prefix dashboard</span>
+            ⬆ New version available — click <strong style={{color:'#00cfff'}}>Update</strong> in the top-right toolbar to update
           </span>
           <button onClick={()=>setUpdateBannerDismissed(true)} style={{marginLeft:'auto',background:'transparent',border:'none',color:'#334455',cursor:'pointer',fontSize:10}}>✕</button>
         </div>
@@ -2710,12 +2710,18 @@ export default function App() {
             </div>
             {/* Footer */}
             {updateState==='done' && (
-              <div style={{background:'rgba(0,255,136,.06)',borderTop:`1px solid #00ff8833`,padding:'10px 20px',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
-                <span style={{color:'#00ff88',fontFamily:'monospace',fontSize:11}}>✅ All feeds updated — {lastUpdated}</span>
-                <button onClick={()=>setUpdateModal(false)}
-                  style={{background:'linear-gradient(135deg,#00ff88,#00aa55)',border:'none',color:'#001a0a',padding:'6px 16px',borderRadius:4,cursor:'pointer',fontSize:11,fontWeight:700,fontFamily:'monospace'}}>
-                  CLOSE
-                </button>
+              <div style={{background:'rgba(0,255,136,.06)',borderTop:`1px solid #00ff8833`,padding:'12px 20px',display:'flex',alignItems:'center',justifyContent:'space-between',gap:12}}>
+                <span style={{color:'#00ff88',fontFamily:'monospace',fontSize:10}}>✅ Code & feeds updated — {lastUpdated}</span>
+                <div style={{display:'flex',gap:8}}>
+                  <button onClick={()=>window.location.reload()}
+                    style={{background:'linear-gradient(135deg,#003322,#005533)',border:`2px solid #00ff88`,color:'#00ff88',padding:'7px 18px',borderRadius:5,cursor:'pointer',fontSize:11,fontWeight:900,fontFamily:'monospace',letterSpacing:1,boxShadow:'0 0 12px #00ff8855'}}>
+                    🔄 RELOAD APP
+                  </button>
+                  <button onClick={()=>setUpdateModal(false)}
+                    style={{background:'transparent',border:`1px solid #334455`,color:'#445566',padding:'7px 14px',borderRadius:5,cursor:'pointer',fontSize:11,fontFamily:'monospace'}}>
+                    CLOSE
+                  </button>
+                </div>
               </div>
             )}
           </div>

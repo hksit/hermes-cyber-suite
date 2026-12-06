@@ -498,6 +498,7 @@ const server = http.createServer((req, res) => {
   if (req.method === 'POST') {
     switch (url) {
       case '/pull-code':         return pullCode(res);
+      case '/git-pull':          return pullCode(res);   // alias used by Update button
       case '/install-node':      return installNode(res);
       case '/install-packages':  return installNode(res);   // alias
       case '/install-docker':    return installDocker(res);
