@@ -758,15 +758,15 @@ export default function SandboxManager({ onClose }) {
                             </div>
                           </div>
 
-                          {/* Live log stream while running */}
-                          {isActive && (
-                            <div style={{ background:'#020406', borderTop:`1px solid ${CYAN}22`, padding:'8px 16px', maxHeight:160, overflowY:'auto', fontFamily:'monospace', fontSize:8 }}>
-                              {logs.length === 0
-                                ? <div style={{color:`${CYAN}55`}}>Connecting to setup API…</div>
-                                : logs.slice(-60).map((entry, li) => {
+                          {/* Live log stream — shown while running AND after done (last few lines) */}
+                          {(isActive || (st==='done' && logs.length > 0)) && (
+                            <div style={{ background:'#020406', borderTop:`1px solid ${isActive?CYAN+'22':GREEN+'22'}`, padding:'8px 16px', maxHeight:isActive?160:80, overflowY:'auto', fontFamily:'monospace', fontSize:8 }}>
+                              {isActive && logs.length === 0
+                                ? <div style={{color:`${CYAN}55`}}>⏳ Connecting to setup API…</div>
+                                : (isActive ? logs : logs.slice(-4)).map((entry, li) => {
                                     const text  = typeof entry === 'string' ? entry : entry.text;
                                     const level = typeof entry === 'string' ? 'out' : (entry.level || 'out');
-                                    const col   = { ok:GREEN, err:RED, warn:'#ffaa00', cmd:CYAN, head:CYAN, dim:'#1a2840', info:'#334455', out:'#3a5060' }[level] || '#3a5060';
+                                    const col   = { ok:GREEN, err:RED, warn:'#ffaa00', cmd:CYAN, head:CYAN, dim:'#334455', info:'#334455', out:'#3a5060' }[level] || '#3a5060';
                                     return <div key={li} style={{ color:col, lineHeight:1.8, whiteSpace:'pre-wrap', wordBreak:'break-all' }}>{text}</div>;
                                   })
                               }
