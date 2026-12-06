@@ -159,10 +159,15 @@ export default function SandboxManager({ onClose }) {
           return next;
         });
       }
+      // If container start succeeded, immediately mark it running in state (don't wait for poll)
+      if (endpoint === '/start-container' && succeeded) {
+        setDiag(prev => ({ ...prev, sandboxRunning: true }));
+      }
       await runDiag();
-      // If this was a container start, wait 3s and check again — Docker needs a moment
+      // Also re-check after delays in case docker inspect is briefly stale
       if (endpoint === '/start-container') {
         setTimeout(() => runDiag(), 3000);
+        setTimeout(() => runDiag(), 8000);
       }
     } catch (e) {
       addSetup('', 'info');
