@@ -66,7 +66,7 @@ export default function SandboxManager({ onClose }) {
   });
   // ── Guided wizard state ───────────────────────────────────────────────────
   const [wizardStep, setWizardStep] = useState(() => {
-    try { return parseInt(localStorage.getItem('hermes_wizard_step') || '0', 10); } catch { return 0; }
+    try { return parseInt(localStorage.getItem('hermes_wizard_step') || '1', 10); } catch { return 1; }
   }); // 0=welcome, 1..10=install steps, 11=done
   const wizardDone = wizardStep >= 11;
   const saveWizard = (s) => { setWizardStep(s); try { localStorage.setItem('hermes_wizard_step', String(s)); } catch {} };
@@ -531,39 +531,7 @@ export default function SandboxManager({ onClose }) {
                 });
             };
 
-            // welcome screen (step 0)
-            if (wizardStep === 0) return (
-              <div style={{ position:'absolute', inset:0, background:'rgba(6,9,16,0.97)', zIndex:20, display:'flex', alignItems:'center', justifyContent:'center' }}>
-                <div style={{ textAlign:'center', maxWidth:500, padding:20 }}>
-                  <div style={{ fontSize:56, marginBottom:20 }}>🛡️</div>
-                  <div style={{ fontSize:18, color:CYAN, fontWeight:700, letterSpacing:2, marginBottom:10 }}>HERMES CYBER SUITE</div>
-                  <div style={{ fontSize:11, color:'#445566', letterSpacing:1, marginBottom:24 }}>ISOLATED SCAN ENVIRONMENT</div>
-                  <div style={{ fontSize:11, color:'#778899', lineHeight:2, marginBottom:32 }}>
-                    All security tools run inside an isolated Docker container.<br/>
-                    Your Kali system is <span style={{color:GREEN}}>never touched</span> by downloaded malware or scan results.<br/>
-                    This wizard will guide you through each step of the setup.
-                  </div>
-                  <div style={{ display:'flex', gap:12, justifyContent:'center', marginBottom:32 }}>
-                    {[['🔍','Nmap'],['🔥','Nikto'],['🌐','Subfinder'],['🕵️','WhatWeb'],['📡','Dig']].map(([ic,lb]) => (
-                      <div key={lb} style={{ background:BG3, border:`1px solid ${BORDER}`, borderRadius:8, padding:'10px 14px', fontSize:9, color:'#445566', textAlign:'center' }}>
-                        <div style={{fontSize:18,marginBottom:4}}>{ic}</div>{lb}
-                      </div>
-                    ))}
-                  </div>
-                  <button onClick={() => saveWizard(1)}
-                    style={{ padding:'12px 40px', background:`linear-gradient(135deg,#003318,#005528)`, border:`2px solid ${GREEN}`, color:GREEN, borderRadius:8, cursor:'pointer', fontSize:13, fontFamily:'monospace', fontWeight:700, letterSpacing:1 }}>
-                    BEGIN SETUP →
-                  </button>
-                  <div style={{marginTop:14}}>
-                    <button onClick={() => saveWizard(11)} style={{ background:'transparent', border:'none', color:'#1a2840', cursor:'pointer', fontSize:9, fontFamily:'monospace' }}>
-                      skip — system already configured
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-
-            // ── per-step interactive installation screen ──────────────────
+            // ── per-step interactive installation screen — shown immediately ──
             const doneCount = INSTALL_STEPS.filter(s => stepStates[s.id] === 'done').length;
             const allStepsDone = doneCount === 10;
 
@@ -573,12 +541,20 @@ export default function SandboxManager({ onClose }) {
 
                   {/* Header */}
                   <div style={{ textAlign:'center', marginBottom:20 }}>
+                    <div style={{ fontSize:28, marginBottom:8 }}>🛡️</div>
                     <div style={{ fontSize:13, color: allStepsDone ? GREEN : CYAN, fontWeight:700, letterSpacing:2, marginBottom:4 }}>
-                      {allStepsDone ? '✅ SYSTEM READY' : '⚙️ SETTING UP HERMES SANDBOX'}
+                      {allStepsDone ? '✅ SYSTEM READY' : 'HERMES CYBER SUITE — SETUP'}
                     </div>
-                    <div style={{ fontSize:9, color:'#334455' }}>
-                      {allStepsDone ? 'All 10 steps complete — ready to scan' : 'Click ▶ RUN on each step in order to build your environment'}
+                    <div style={{ fontSize:9, color:'#445566', marginBottom:6 }}>
+                      {allStepsDone
+                        ? 'All 10 steps complete — ready to scan'
+                        : 'Click ▶ RUN on each step — complete them in order to build your environment'}
                     </div>
+                    {!allStepsDone && (
+                      <div style={{ fontSize:8, color:'#223344', fontFamily:'monospace' }}>
+                        Tools run inside an isolated Docker container · your system stays safe
+                      </div>
+                    )}
                     {/* progress bar */}
                     <div style={{ marginTop:12 }}>
                       <div style={{ display:'flex', justifyContent:'space-between', marginBottom:4 }}>
