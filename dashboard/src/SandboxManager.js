@@ -59,6 +59,7 @@ export default function SandboxManager({ onClose }) {
   const [scanRunning, setScanRunning] = useState(false);
   const [target, setTarget]         = useState('localhost');
   const [customCmd, setCustomCmd]   = useState('');
+  const [leftOpen, setLeftOpen]     = useState(true);
   // Track which setup steps have completed successfully (persist across panel open/close)
   const [stepsDone, setStepsDone]   = useState(() => {
     try { return JSON.parse(localStorage.getItem('hermes_steps_done') || '{}'); } catch { return {}; }
@@ -122,6 +123,16 @@ export default function SandboxManager({ onClose }) {
     autoStarted.current = true;
     runSetupStep('/start-container', 'Auto-starting sandbox container', 'container');
   }, [diag.checking, diag.sandbox, diag.setupApi, diag.sandboxRunning]); // eslint-disable-line
+
+  // Auto-collapse left panel when sandbox is running
+  const leftAutoCollapsed = useRef(false);
+  useEffect(() => {
+    if (diag.sandboxRunning && !leftAutoCollapsed.current) {
+      leftAutoCollapsed.current = true;
+      setLeftOpen(false);
+      setView('scan'); // go straight to scan tab
+    }
+  }, [diag.sandboxRunning]); // eslint-disable-line
 
   // ── Run a setup-api step with SSE streaming ───────────────────────────────
   const runSetupStep = async (endpoint, label, stepId) => {
@@ -350,10 +361,19 @@ export default function SandboxManager({ onClose }) {
         </div>
 
         {/* ── Body ── */}
-        <div style={{ display:'flex', flex:1, overflow:'hidden' }}>
+        <div style={{ display:'flex', flex:1, overflow:'hidden', position:'relative' }}>
+
+          {/* ── LEFT PANEL TOGGLE TAB ── */}
+          <button onClick={() => setLeftOpen(o => !o)} title={leftOpen ? 'Hide panel' : 'Show setup panel'} style={{
+            position:'absolute', left: leftOpen ? 270 : 0, top:'50%', transform:'translateY(-50%)',
+            zIndex:10, background:BG3, border:`1px solid ${BORDER}`, borderLeft: leftOpen ? 'none' : `1px solid ${BORDER}`,
+            borderRadius: leftOpen ? '0 6px 6px 0' : '0 6px 6px 0',
+            color:'#445566', cursor:'pointer', padding:'8px 4px', fontSize:12, lineHeight:1,
+            transition:'left 0.2s',
+          }}>{leftOpen ? '◀' : '▶'}</button>
 
           {/* ── LEFT PANEL ── */}
-          <div style={{ width:270, flexShrink:0, borderRight:`1px solid ${BORDER}`, overflowY:'auto', display:'flex', flexDirection:'column' }}>
+          <div style={{ width: leftOpen ? 270 : 0, flexShrink:0, borderRight: leftOpen ? `1px solid ${BORDER}` : 'none', overflowY:'auto', overflowX:'hidden', display:'flex', flexDirection:'column', transition:'width 0.2s' }}>
 
             {/* PORT STATUS */}
             <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
