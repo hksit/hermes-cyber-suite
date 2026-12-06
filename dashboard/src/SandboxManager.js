@@ -88,6 +88,33 @@ export default function SandboxManager({ onClose }) {
   useEffect(() => { if (setupRef.current) setupRef.current.scrollTop = setupRef.current.scrollHeight; }, [setupLines]);
   useEffect(() => { if (scanRef.current)  scanRef.current.scrollTop  = scanRef.current.scrollHeight;  }, [scanLines]);
 
+  // Inject CSS animations once
+  useEffect(() => {
+    const id = 'hermes-keyframes';
+    if (document.getElementById(id)) return;
+    const el = document.createElement('style');
+    el.id = id;
+    el.textContent = `
+      @keyframes shimmer {
+        0%   { background-position: 200% 0; }
+        100% { background-position: -200% 0; }
+      }
+      @keyframes spin {
+        from { transform: rotate(0deg); }
+        to   { transform: rotate(360deg); }
+      }
+      @keyframes pulse {
+        0%, 100% { opacity: 1; box-shadow: 0 0 14px #00ff8855; }
+        50%       { opacity: 0.75; box-shadow: 0 0 28px #00ff8899; }
+      }
+      @keyframes glow {
+        0%, 100% { box-shadow: 0 0 8px #00e5ff44; }
+        50%       { box-shadow: 0 0 20px #00e5ff99; }
+      }
+    `;
+    document.head.appendChild(el);
+  }, []);
+
   const addSetup = (text, type = 'info') => setSetupLines(o => [...o, { text, type, ts: new Date().toLocaleTimeString() }]);
   // ── Smart line classifier for pro scan output ─────────────────────────────
   function classifyScanLine(line) {
@@ -581,82 +608,109 @@ export default function SandboxManager({ onClose }) {
                   {/* Step list */}
                   <div style={{ display:'flex', flexDirection:'column', gap:6, marginBottom:16 }}>
                     {INSTALL_STEPS.map((s, i) => {
-                      const st = stepStates[s.id] || 'idle';   // idle|running|done|error
+                      const st = stepStates[s.id] || 'idle';
                       const logs = stepLogs[s.id] || [];
                       const isActive = activeStep === s.id;
-                      // unlock: all prior steps must be 'done' (no gaps, no failures before this)
                       const allPriorDone = INSTALL_STEPS.slice(0, i).every(p => stepStates[p.id] === 'done');
-                      const locked = !allPriorDone && st === 'idle';
+                      // Step 1 always unlocked; rest unlock when all prior done
+                      const locked = i > 0 && !allPriorDone && st === 'idle';
+                      // Next step to run = first idle unlocked step
+                      const isNext = st === 'idle' && !locked && !isActive;
 
-                      const rowBg = st==='done'?`${GREEN}08`:st==='error'?`${RED}08`:isActive?`${CYAN}08`:'transparent';
-                      const borderCol = st==='done'?`${GREEN}44`:st==='error'?`${RED}44`:isActive?`${CYAN}44`:BORDER;
+                      const borderCol = st==='done'?`${GREEN}55`:st==='error'?`${RED}55`:isActive?`${CYAN}66`:isNext?`${CYAN}33`:BORDER;
+                      const rowBg    = st==='done'?`${GREEN}09`:st==='error'?`${RED}09`:isActive?`${CYAN}0d`:isNext?`${CYAN}06`:'transparent';
 
                       return (
-                        <div key={s.id} style={{ background:BG3, border:`1px solid ${borderCol}`, borderRadius:8, overflow:'hidden', transition:'border-color 0.3s' }}>
+                        <div key={s.id} style={{ background:BG3, border:`2px solid ${borderCol}`, borderRadius:10, overflow:'hidden', transition:'border-color 0.3s, box-shadow 0.3s', boxShadow: isNext?`0 0 12px ${CYAN}22`:isActive?`0 0 16px ${CYAN}44`:'none' }}>
+
+                          {/* Running progress bar across top */}
+                          {isActive && (
+                            <div style={{ height:2, background:`linear-gradient(90deg,${CYAN},${GREEN})`, backgroundSize:'200% 100%', animation:'shimmer 1.5s linear infinite' }} />
+                          )}
+
                           {/* Step header row */}
-                          <div style={{ display:'flex', alignItems:'center', gap:10, padding:'10px 14px', background:rowBg, transition:'background 0.3s' }}>
+                          <div style={{ display:'flex', alignItems:'center', gap:12, padding:'12px 16px', background:rowBg, transition:'background 0.3s' }}>
+
                             {/* Status circle */}
-                            <div style={{ width:24, height:24, borderRadius:'50%', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center',
-                              background: st==='done'?GREEN:st==='error'?RED:isActive?`${CYAN}22`:'transparent',
-                              border:`2px solid ${st==='done'?GREEN:st==='error'?RED:isActive?CYAN:locked?'#1a2840':BORDER}`,
-                              boxShadow: st==='done'?`0 0 8px ${GREEN}55`:isActive?`0 0 8px ${CYAN}55`:st==='error'?`0 0 8px ${RED}55`:'none',
+                            <div style={{ width:32, height:32, borderRadius:'50%', flexShrink:0, display:'flex', alignItems:'center', justifyContent:'center',
+                              background: st==='done'?GREEN:st==='error'?RED:isActive?`${CYAN}33`:isNext?`${CYAN}18`:'transparent',
+                              border:`2px solid ${st==='done'?GREEN:st==='error'?RED:isActive?CYAN:isNext?CYAN:locked?'#1a2840':'#2a3a4a'}`,
+                              boxShadow: st==='done'?`0 0 10px ${GREEN}66`:isActive?`0 0 12px ${CYAN}88`:isNext?`0 0 8px ${CYAN}44`:st==='error'?`0 0 10px ${RED}66`:'none',
+                              fontSize:14, transition:'all 0.3s',
                             }}>
-                              {st==='done' && <span style={{color:BG,fontWeight:700,fontSize:10}}>✓</span>}
-                              {st==='error' && <span style={{color:'#fff',fontWeight:700,fontSize:10}}>✗</span>}
-                              {isActive && <span style={{color:CYAN,fontSize:10}}>⟳</span>}
-                              {st==='idle' && !isActive && <span style={{color:locked?'#1a2840':'#445566',fontSize:9}}>{i+1}</span>}
+                              {st==='done'  && <span style={{color:'#000',fontWeight:900,fontSize:14}}>✓</span>}
+                              {st==='error' && <span style={{color:'#fff',fontWeight:900,fontSize:12}}>✗</span>}
+                              {isActive     && <span style={{color:CYAN,fontSize:14,display:'inline-block',animation:'spin 1s linear infinite'}}>⟳</span>}
+                              {(st==='idle' || !st) && !isActive && <span style={{color:locked?'#1a2840':isNext?CYAN:'#3a4a5a',fontSize:11,fontWeight:700}}>{i+1}</span>}
                             </div>
 
                             {/* Label & desc */}
                             <div style={{ flex:1, minWidth:0 }}>
-                              <div style={{ fontSize:10, fontFamily:'monospace', fontWeight: st!=='idle'?700:400,
-                                color: st==='done'?GREEN:st==='error'?RED:isActive?CYAN:locked?'#1a2840':'#667788' }}>
+                              <div style={{ fontSize:11, fontFamily:'monospace', fontWeight:700,
+                                color: st==='done'?GREEN:st==='error'?RED:isActive?CYAN:locked?'#2a3a4a':isNext?'#aaccdd':'#556677' }}>
                                 {s.icon} {s.label}
                               </div>
-                              <div style={{ fontSize:8, color:'#1a2840', marginTop:1 }}>{s.desc}</div>
+                              <div style={{ fontSize:9, color: locked?'#1a2840':isActive?`${CYAN}88`:'#334455', marginTop:2 }}>{s.desc}</div>
                             </div>
 
-                            {/* Badge */}
-                            {st==='done' && <span style={{fontSize:8,color:`${GREEN}99`,fontFamily:'monospace',letterSpacing:1,flexShrink:0}}>DONE</span>}
-                            {isActive && <span style={{fontSize:8,color:`${CYAN}99`,fontFamily:'monospace',letterSpacing:1,flexShrink:0}}>RUNNING…</span>}
-                            {st==='error' && <span style={{fontSize:8,color:`${RED}99`,fontFamily:'monospace',letterSpacing:1,flexShrink:0}}>FAILED</span>}
-
                             {/* Action buttons */}
-                            <div style={{ display:'flex', gap:6, flexShrink:0 }}>
-                              {/* RUN button — show when idle/done and not locked */}
-                              {(st==='idle' || st==='done') && !isActive && !locked && (
-                                <button onClick={() => runWizardStep(s)}
-                                  style={{ padding:'4px 10px', background: st==='done'?'transparent':`linear-gradient(135deg,#001a33,#002244)`,
-                                    border:`1px solid ${st==='done'?'#334455':CYAN}`, color:st==='done'?'#334455':CYAN,
-                                    borderRadius:4, cursor:'pointer', fontSize:9, fontFamily:'monospace', fontWeight:700, letterSpacing:1 }}>
-                                  {st==='done' ? '↺ REDO' : '▶ RUN'}
-                                </button>
+                            <div style={{ display:'flex', gap:6, flexShrink:0, alignItems:'center' }}>
+                              {/* ▶ RUN — big glowing button on the next step to run */}
+                              {isNext && (
+                                <button onClick={() => runWizardStep(s)} style={{
+                                  padding:'8px 18px',
+                                  background:`linear-gradient(135deg,#003322,#005533)`,
+                                  border:`2px solid ${GREEN}`,
+                                  color:GREEN, borderRadius:6, cursor:'pointer',
+                                  fontSize:11, fontFamily:'monospace', fontWeight:900, letterSpacing:2,
+                                  boxShadow:`0 0 14px ${GREEN}55`,
+                                  animation:'pulse 2s ease-in-out infinite',
+                                }}>▶ RUN</button>
                               )}
-                              {/* FIX button — show on error */}
+                              {/* Running spinner text */}
+                              {isActive && (
+                                <span style={{fontSize:9,color:CYAN,fontFamily:'monospace',letterSpacing:1}}>RUNNING…</span>
+                              )}
+                              {/* DONE + ↺ REDO */}
+                              {st==='done' && !isActive && (
+                                <div style={{display:'flex',alignItems:'center',gap:6}}>
+                                  <span style={{fontSize:9,color:`${GREEN}99`,fontFamily:'monospace',letterSpacing:1}}>✓ DONE</span>
+                                  <button onClick={() => runWizardStep(s)} style={{
+                                    padding:'4px 8px', background:'transparent',
+                                    border:`1px solid #223344`, color:'#334455',
+                                    borderRadius:4, cursor:'pointer', fontSize:8, fontFamily:'monospace',
+                                  }}>↺</button>
+                                </div>
+                              )}
+                              {/* 🔧 FIX on error */}
                               {st==='error' && !isActive && (
-                                <button onClick={() => runWizardStep(s)}
-                                  style={{ padding:'4px 10px', background:`linear-gradient(135deg,#330000,#550000)`,
-                                    border:`1px solid ${RED}`, color:RED,
-                                    borderRadius:4, cursor:'pointer', fontSize:9, fontFamily:'monospace', fontWeight:700, letterSpacing:1 }}>
-                                  🔧 FIX
-                                </button>
+                                <button onClick={() => runWizardStep(s)} style={{
+                                  padding:'8px 16px',
+                                  background:`linear-gradient(135deg,#330000,#550000)`,
+                                  border:`2px solid ${RED}`, color:RED,
+                                  borderRadius:6, cursor:'pointer', fontSize:11, fontFamily:'monospace', fontWeight:900,
+                                  boxShadow:`0 0 12px ${RED}55`, letterSpacing:1,
+                                }}>🔧 FIX</button>
                               )}
-                              {/* Locked indicator */}
+                              {/* 🔒 locked */}
                               {locked && (
-                                <span style={{ padding:'4px 10px', fontSize:9, color:'#1a2840', fontFamily:'monospace' }}>🔒 locked</span>
+                                <span style={{fontSize:10,color:'#1a2840'}}>🔒</span>
                               )}
                             </div>
                           </div>
 
-                          {/* Inline log output — running: show live stream */}
-                          {isActive && logs.length > 0 && (
-                            <div style={{ background:'#030508', borderTop:`1px solid ${BORDER}`, padding:'8px 14px', maxHeight:140, overflowY:'auto', fontFamily:'monospace', fontSize:8 }}>
-                              {logs.slice(-50).map((entry, li) => {
-                                const text = typeof entry === 'string' ? entry : entry.text;
-                                const level = typeof entry === 'string' ? 'out' : (entry.level || 'out');
-                                const lineColor = { ok:GREEN, err:RED, warn:'#ffaa00', cmd:CYAN, head:CYAN, dim:'#223344', info:'#445566', out:'#445566' }[level] || '#445566';
-                                return <div key={li} style={{ color:lineColor, lineHeight:1.7, whiteSpace:'pre-wrap', wordBreak:'break-all' }}>{text}</div>;
-                              })}
+                          {/* Live log stream while running */}
+                          {isActive && (
+                            <div style={{ background:'#020406', borderTop:`1px solid ${CYAN}22`, padding:'8px 16px', maxHeight:160, overflowY:'auto', fontFamily:'monospace', fontSize:8 }}>
+                              {logs.length === 0
+                                ? <div style={{color:`${CYAN}55`}}>Connecting to setup API…</div>
+                                : logs.slice(-60).map((entry, li) => {
+                                    const text  = typeof entry === 'string' ? entry : entry.text;
+                                    const level = typeof entry === 'string' ? 'out' : (entry.level || 'out');
+                                    const col   = { ok:GREEN, err:RED, warn:'#ffaa00', cmd:CYAN, head:CYAN, dim:'#1a2840', info:'#334455', out:'#3a5060' }[level] || '#3a5060';
+                                    return <div key={li} style={{ color:col, lineHeight:1.8, whiteSpace:'pre-wrap', wordBreak:'break-all' }}>{text}</div>;
+                                  })
+                              }
                             </div>
                           )}
 
