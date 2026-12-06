@@ -379,15 +379,17 @@ export default function SandboxManager({ onClose }) {
           {/* ── LEFT PANEL ── */}
           <div style={{ width: leftOpen ? 270 : 0, flexShrink:0, borderRight: leftOpen ? `1px solid ${BORDER}` : 'none', overflowY:'auto', overflowX:'hidden', display:'flex', flexDirection:'column', transition:'width 0.2s' }}>
 
-            {/* PORT STATUS */}
-            <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
-              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:10 }}>API STATUS</div>
-              <div style={{ display:'flex', flexDirection:'column', gap:5 }}>
-                <PortDot ok={diag.checking?null:diag.sandbox}   label={`Sandbox API — ${BASE}:7788`} />
-                <PortDot ok={diag.checking?null:diag.checkApi}  label={`Check API — ${BASE}:7789`} />
-                <PortDot ok={diag.checking?null:diag.setupApi}  label={`Setup API — ${BASE}:7790`} />
+            {/* PORT STATUS — collapsed when all online */}
+            {(!diag.sandbox || !diag.checkApi || !diag.setupApi || diag.checking) && (
+              <div style={{ padding:'10px 14px', borderBottom:`1px solid ${BORDER}` }}>
+                <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:8 }}>API STATUS</div>
+                <div style={{ display:'flex', flexDirection:'column', gap:5 }}>
+                  <PortDot ok={diag.checking?null:diag.sandbox}   label={`Sandbox API — ${BASE}:7788`} />
+                  <PortDot ok={diag.checking?null:diag.checkApi}  label={`Check API — ${BASE}:7789`} />
+                  <PortDot ok={diag.checking?null:diag.setupApi}  label={`Setup API — ${BASE}:7790`} />
+                </div>
               </div>
-            </div>
+            )}
 
             {/* PROBLEMS + FIX BUTTONS */}
             <div style={{ padding:'12px 14px', borderBottom:`1px solid ${BORDER}` }}>
@@ -507,24 +509,34 @@ export default function SandboxManager({ onClose }) {
               </button>
             </div>
 
-            {/* SCAN TARGET */}
-            <div style={{ padding:'12px 14px' }}>
-              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:5 }}>SCAN TARGET</div>
-              <input value={target} onChange={e=>setTarget(e.target.value)} placeholder="localhost / 192.168.1.1"
-                style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${BORDER}`, color:'#c8d8e8', padding:'6px 10px', borderRadius:4, fontSize:11, fontFamily:'monospace', outline:'none' }} />
-              <div style={{ fontSize:8, color:'#1a2a3a', marginTop:3 }}>⚠️ Only scan systems you own or have written permission to test</div>
-              <div style={{ marginTop:8 }}>
-                <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginBottom:5 }}>QUICK SCANS</div>
-                {QUICK_SCANS.map(s => (
-                  <button key={s.label} onClick={()=>runScan(s.cmd(target))} disabled={!diag.sandboxRunning||scanRunning}
-                    style={{ width:'100%', marginBottom:3, background:'#040810', border:`1px solid ${BORDER}`, color:diag.sandboxRunning?'#c8d8e8':'#2a3a4a', padding:'5px 10px', borderRadius:4, cursor:diag.sandboxRunning?'pointer':'not-allowed', fontSize:9, fontFamily:'monospace', textAlign:'left', display:'flex', justifyContent:'space-between' }}>
-                    <span>{s.label}</span><span style={{ fontSize:8, color:'#334455' }}>{s.tag}</span>
-                  </button>
-                ))}
-                <input value={customCmd} onChange={e=>setCustomCmd(e.target.value)} placeholder="custom command..."
-                  style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${BORDER}`, color:'#c8d8e8', padding:'5px 10px', borderRadius:4, fontSize:10, fontFamily:'monospace', marginTop:4, outline:'none' }}
-                  onKeyDown={e=>{if(e.key==='Enter'&&customCmd)runScan(customCmd);}} />
-              </div>
+            {/* SCAN TARGET + QUICK SCANS */}
+            <div style={{ padding:'12px 14px', flex:1, display:'flex', flexDirection:'column', gap:8 }}>
+              <div style={{ fontSize:9, color:'#334455', letterSpacing:2 }}>SCAN TARGET</div>
+              <input value={target} onChange={e=>setTarget(e.target.value)} placeholder="192.168.1.1 / localhost"
+                style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${BORDER}`, color:'#c8d8e8', padding:'7px 10px', borderRadius:4, fontSize:12, fontFamily:'monospace', outline:'none' }} />
+              <div style={{ fontSize:8, color:'#1a2a3a' }}>⚠️ Only scan systems you own or have written permission to test</div>
+
+              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginTop:4 }}>QUICK SCANS</div>
+              {QUICK_SCANS.map(s => (
+                <button key={s.label} onClick={()=>{ runScan(s.cmd(target)); setView('scan'); }} disabled={!diag.sandboxRunning||scanRunning}
+                  style={{ width:'100%', background:'#040810', border:`1px solid ${diag.sandboxRunning?BORDER+'88':BORDER}`, color:diag.sandboxRunning?'#c8d8e8':'#2a3a4a', padding:'7px 10px', borderRadius:4, cursor:diag.sandboxRunning?'pointer':'not-allowed', fontSize:10, fontFamily:'monospace', textAlign:'left', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+                  <span>{s.label}</span><span style={{ fontSize:8, color:'#334455', background:'#0d1525', padding:'2px 5px', borderRadius:3 }}>{s.tag}</span>
+                </button>
+              ))}
+
+              {/* CUSTOM COMMAND — big textarea */}
+              <div style={{ fontSize:9, color:'#334455', letterSpacing:2, marginTop:4 }}>CUSTOM COMMAND</div>
+              <textarea value={customCmd} onChange={e=>setCustomCmd(e.target.value)}
+                placeholder={'nmap -sV -p 80,443 192.168.1.1\ndig example.com ANY\ncurl -I https://example.com'}
+                rows={4}
+                style={{ width:'100%', boxSizing:'border-box', background:BG, border:`1px solid ${diag.sandboxRunning?CYAN+'44':BORDER}`, color:'#c8d8e8', padding:'8px 10px', borderRadius:4, fontSize:11, fontFamily:'monospace', outline:'none', resize:'vertical', lineHeight:1.6 }}
+                onKeyDown={e=>{ if(e.key==='Enter'&&e.ctrlKey&&customCmd){ e.preventDefault(); runScan(customCmd); setView('scan'); }}}
+              />
+              <button onClick={()=>{ if(customCmd){ runScan(customCmd); setView('scan'); }}} disabled={!diag.sandboxRunning||scanRunning||!customCmd}
+                style={{ width:'100%', padding:'9px', background: diag.sandboxRunning&&customCmd ? `linear-gradient(135deg,#003310,#005522)` : '#040810', border:`2px solid ${diag.sandboxRunning&&customCmd?GREEN+'88':'#1a2840'}`, color: diag.sandboxRunning&&customCmd ? GREEN : '#2a3a4a', borderRadius:6, cursor: diag.sandboxRunning&&customCmd?'pointer':'not-allowed', fontSize:12, fontFamily:'monospace', fontWeight:700, transition:'all 0.2s' }}>
+                ▶ RUN COMMAND {customCmd ? '' : '(type command above)'}
+              </button>
+              <div style={{ fontSize:8, color:'#334455' }}>Ctrl+Enter to run · output appears in Scan Output tab</div>
             </div>
           </div>
 
