@@ -534,6 +534,18 @@ export default function SandboxManager({ onClose }) {
             // ── per-step interactive installation screen — shown immediately ──
             const doneCount = INSTALL_STEPS.filter(s => stepStates[s.id] === 'done').length;
             const allStepsDone = doneCount === 10;
+            const hasAnyFailed = INSTALL_STEPS.some(s => stepStates[s.id] === 'error');
+
+            const resetWizard = () => {
+              try {
+                localStorage.removeItem('hermes_wizard_step');
+                localStorage.removeItem('hermes_step_states');
+              } catch {}
+              setStepStates({});
+              setStepLogs({});
+              setActiveStep(null);
+              saveWizard(1);
+            };
 
             return (
               <div style={{ position:'absolute', inset:0, background:'rgba(6,9,16,0.97)', zIndex:20, overflowY:'auto', padding:'20px 0' }}>
@@ -542,19 +554,18 @@ export default function SandboxManager({ onClose }) {
                   {/* Header */}
                   <div style={{ textAlign:'center', marginBottom:20 }}>
                     <div style={{ fontSize:28, marginBottom:8 }}>🛡️</div>
-                    <div style={{ fontSize:13, color: allStepsDone ? GREEN : CYAN, fontWeight:700, letterSpacing:2, marginBottom:4 }}>
-                      {allStepsDone ? '✅ SYSTEM READY' : 'HERMES CYBER SUITE — SETUP'}
+                    <div style={{ fontSize:13, color: allStepsDone ? GREEN : hasAnyFailed ? RED : CYAN, fontWeight:700, letterSpacing:2, marginBottom:4 }}>
+                      {allStepsDone ? '✅ SYSTEM READY' : hasAnyFailed ? '⚠ A STEP FAILED — SEE BELOW' : 'HERMES CYBER SUITE — SETUP'}
                     </div>
-                    <div style={{ fontSize:9, color:'#445566', marginBottom:6 }}>
+                    <div style={{ fontSize:9, color:'#445566', marginBottom:8 }}>
                       {allStepsDone
                         ? 'All 10 steps complete — ready to scan'
-                        : 'Click ▶ RUN on each step — complete them in order to build your environment'}
+                        : 'Click ▶ RUN on each step in order — read the error and use 🔧 FIX if something fails'}
                     </div>
-                    {!allStepsDone && (
-                      <div style={{ fontSize:8, color:'#223344', fontFamily:'monospace' }}>
-                        Tools run inside an isolated Docker container · your system stays safe
-                      </div>
-                    )}
+                    {/* Reset button — always visible so students can start fresh */}
+                    <button onClick={resetWizard} style={{ background:'transparent', border:`1px solid #1a2840`, color:'#334455', cursor:'pointer', fontSize:8, fontFamily:'monospace', padding:'3px 10px', borderRadius:3, letterSpacing:1 }}>
+                      ↺ RESET ALL STEPS
+                    </button>
                     {/* progress bar */}
                     <div style={{ marginTop:12 }}>
                       <div style={{ display:'flex', justifyContent:'space-between', marginBottom:4 }}>
@@ -573,9 +584,9 @@ export default function SandboxManager({ onClose }) {
                       const st = stepStates[s.id] || 'idle';   // idle|running|done|error
                       const logs = stepLogs[s.id] || [];
                       const isActive = activeStep === s.id;
-                      // unlock: first step always unlocked; subsequent requires prev step done
-                      const prevDone = i === 0 || stepStates[INSTALL_STEPS[i-1].id] === 'done';
-                      const locked = !prevDone && st === 'idle';
+                      // unlock: all prior steps must be 'done' (no gaps, no failures before this)
+                      const allPriorDone = INSTALL_STEPS.slice(0, i).every(p => stepStates[p.id] === 'done');
+                      const locked = !allPriorDone && st === 'idle';
 
                       const rowBg = st==='done'?`${GREEN}08`:st==='error'?`${RED}08`:isActive?`${CYAN}08`:'transparent';
                       const borderCol = st==='done'?`${GREEN}44`:st==='error'?`${RED}44`:isActive?`${CYAN}44`:BORDER;

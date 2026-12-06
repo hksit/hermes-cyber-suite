@@ -67,6 +67,21 @@ async function pullCode(res) {
   sse(res);
   line(res, '📥 Pulling latest code from GitHub...', 'head');
 
+  // Find repo — works whether running as root or as kali user
+  // ROOT is __dirname/.. = sandbox/.. = repo root
+  // Also try common locations in case symlinks or sudo changes __dirname
+  let repoDir = ROOT;
+  const candidates = [
+    ROOT,
+    `/home/${REAL_USER}/hermes-cyber-suite`,
+    `${os.homedir()}/hermes-cyber-suite`,
+  ];
+  for (const c of candidates) {
+    if (fs.existsSync(path.join(c, '.git'))) { repoDir = c; break; }
+  }
+
+  line(res, `Repo path: ${repoDir}`, 'dim');
+
   // Check git is available
   try { execSync('which git', { encoding: 'utf8' }); } catch (_) {
     line(res, 'Git not found — installing...', 'warn');
@@ -74,22 +89,45 @@ async function pullCode(res) {
   }
 
   // Check if repo exists
-  const gitDir = path.join(ROOT, '.git');
-  if (!fs.existsSync(gitDir)) {
-    return fail(res, '❌ Not a git repo — run install.sh first to clone the repository');
+  if (!fs.existsSync(path.join(repoDir, '.git'))) {
+    return fail(res, `❌ Repo not found at ${repoDir} — run install.sh first`);
   }
 
-  line(res, `Repo root: ${ROOT}`, 'dim');
-  const r = await run(res, 'git', ['pull', '--ff-only'], ROOT);
-  if (r !== 0) {
+  // Run git pull as the real user (not root) to avoid permission issues
+  const gitEnv = { ...process.env, HOME: `/home/${REAL_USER}`, GIT_TERMINAL_PROMPT: '0' };
+  const pullCmd = REAL_USER !== 'root'
+    ? ['sudo', '-u', REAL_USER, 'git', 'pull', '--ff-only']
+    : ['git', 'pull', '--ff-only'];
+
+  line(res, `Running as ${REAL_USER}...`, 'dim');
+  const p = await new Promise(resolve => {
+    const proc = spawn(pullCmd[0], pullCmd.slice(1), { cwd: repoDir, env: gitEnv, stdio: ['ignore','pipe','pipe'] });
+    proc.stdout.on('data', d => d.toString().split('\n').filter(Boolean).forEach(l => line(res, l)));
+    proc.stderr.on('data', d => d.toString().split('\n').filter(Boolean).forEach(l => line(res, l, 'dim')));
+    proc.on('close', resolve);
+  });
+
+  if (p !== 0) {
     line(res, 'Fast-forward failed — trying fetch + reset...', 'warn');
-    await run(res, 'git', ['fetch', 'origin'], ROOT);
-    const r2 = await run(res, 'git', ['reset', '--hard', 'origin/main'], ROOT);
-    if (r2 !== 0) return fail(res, '❌ Git pull failed — check internet connection and repo access');
+    const fetchCmd = REAL_USER !== 'root' ? ['sudo', '-u', REAL_USER, 'git', 'fetch', 'origin'] : ['git', 'fetch', 'origin'];
+    await new Promise(resolve => {
+      const proc = spawn(fetchCmd[0], fetchCmd.slice(1), { cwd: repoDir, env: gitEnv, stdio: ['ignore','pipe','pipe'] });
+      proc.stdout.on('data', d => d.toString().split('\n').filter(Boolean).forEach(l => line(res, l)));
+      proc.stderr.on('data', d => d.toString().split('\n').filter(Boolean).forEach(l => line(res, l, 'dim')));
+      proc.on('close', resolve);
+    });
+    const resetCmd = REAL_USER !== 'root' ? ['sudo', '-u', REAL_USER, 'git', 'reset', '--hard', 'origin/main'] : ['git', 'reset', '--hard', 'origin/main'];
+    const r2 = await new Promise(resolve => {
+      const proc = spawn(resetCmd[0], resetCmd.slice(1), { cwd: repoDir, env: gitEnv, stdio: ['ignore','pipe','pipe'] });
+      proc.stdout.on('data', d => d.toString().split('\n').filter(Boolean).forEach(l => line(res, l)));
+      proc.stderr.on('data', d => d.toString().split('\n').filter(Boolean).forEach(l => line(res, l, 'dim')));
+      proc.on('close', resolve);
+    });
+    if (r2 !== 0) return fail(res, '❌ Git pull failed — check internet connection');
   }
 
   try {
-    const hash = execSync('git rev-parse --short HEAD', { cwd: ROOT, encoding: 'utf8' }).trim();
+    const hash = execSync('git rev-parse --short HEAD', { cwd: repoDir, encoding: 'utf8' }).trim();
     return done(res, `✅ Code up to date (${hash})`);
   } catch (_) {
     return done(res, '✅ Code pulled successfully');
