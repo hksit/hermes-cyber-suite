@@ -64,6 +64,13 @@ export default function SandboxManager({ onClose }) {
   const [stepsDone, setStepsDone]   = useState(() => {
     try { return JSON.parse(localStorage.getItem('hermes_steps_done') || '{}'); } catch { return {}; }
   });
+  // ── Guided wizard state ───────────────────────────────────────────────────
+  const [wizardStep, setWizardStep] = useState(() => {
+    try { return parseInt(localStorage.getItem('hermes_wizard_step') || '0', 10); } catch { return 0; }
+  }); // 0=welcome,1=install,2=container,3=scan,4=done(hidden)
+  const wizardDone = wizardStep >= 4;
+  const saveWizard = (s) => { setWizardStep(s); try { localStorage.setItem('hermes_wizard_step', String(s)); } catch {} };
+
   const setupRef = useRef(null);
   const scanRef  = useRef(null);
 
@@ -144,6 +151,13 @@ export default function SandboxManager({ onClose }) {
     const iv = setInterval(() => runDiag(false), 5000);
     return () => clearInterval(iv);
   }, [runDiag]);
+
+  // ── Wizard auto-advance ───────────────────────────────────────────────────
+  useEffect(() => {
+    if (wizardDone) return;
+    if (wizardStep === 1 && diag.sandbox && diag.checkApi && diag.setupApi) saveWizard(2);
+    if (wizardStep === 2 && diag.sandboxRunning) saveWizard(3);
+  }, [diag.sandbox, diag.checkApi, diag.setupApi, diag.sandboxRunning, wizardStep]); // eslint-disable-line
 
   // ── Auto-start container when APIs are ready but container is stopped ─────
   const autoStarted = useRef(false);
@@ -411,6 +425,89 @@ export default function SandboxManager({ onClose }) {
 
         {/* ── Body ── */}
         <div style={{ display:'flex', flex:1, overflow:'hidden', position:'relative' }}>
+
+          {/* ── GUIDED WIZARD OVERLAY ── */}
+          {!wizardDone && (() => {
+            const STEPS = [
+              {
+                num: 0, icon: '🛡️', title: 'Welcome to Hermes Sandbox',
+                desc: 'A safe, isolated environment for security scanning.\nTools run inside a Docker container — your Kali system is never touched.',
+                hint: null,
+                action: { label: "Let's get started →", fn: () => saveWizard(1) },
+              },
+              {
+                num: 1, icon: '⚙️', title: 'Step 1 — Install & Start APIs',
+                desc: 'The sandbox needs three background services to run.\nClick the button below to install and start them automatically.',
+                hint: diag.sandbox && diag.checkApi && diag.setupApi ? '✅ All APIs are online! Moving to next step…' : null,
+                action: {
+                  label: diag.sandbox && diag.checkApi && diag.setupApi ? '✅ APIs Online' : '▶ Install & Start APIs',
+                  disabled: diag.sandbox && diag.checkApi && diag.setupApi,
+                  fn: () => { setLeftOpen(true); setView('setup'); runSetupStep('/install-all', 'Install all dependencies', 'install'); }
+                },
+              },
+              {
+                num: 2, icon: '🐳', title: 'Step 2 — Start the Sandbox Container',
+                desc: 'Now start the isolated Docker container.\nThis is where all your scans will run safely.',
+                hint: diag.sandboxRunning ? '✅ Container is running! Moving to next step…' : null,
+                action: {
+                  label: diag.sandboxRunning ? '✅ Container Running' : '▶ Start Container',
+                  disabled: diag.sandboxRunning,
+                  fn: () => { setLeftOpen(true); setView('setup'); runSetupStep('/start-container', 'Start sandbox container', 'container'); }
+                },
+              },
+              {
+                num: 3, icon: '🔍', title: 'Step 3 — Run Your First Scan',
+                desc: 'Everything is ready!\nEnter a target IP or hostname below and click a Quick Scan button to start.',
+                hint: null,
+                action: { label: '🚀 Start Scanning →', fn: () => { saveWizard(4); setLeftOpen(false); setView('scan'); } },
+              },
+            ];
+            const step = STEPS[wizardStep] || STEPS[3];
+            const pct = Math.round((wizardStep / 3) * 100);
+            return (
+              <div style={{ position:'absolute', inset:0, background:'rgba(6,9,16,0.96)', zIndex:20, display:'flex', alignItems:'center', justifyContent:'center', flexDirection:'column', gap:0 }}>
+                {/* Progress bar */}
+                <div style={{ width:420, marginBottom:24 }}>
+                  <div style={{ display:'flex', justifyContent:'space-between', marginBottom:6 }}>
+                    {[0,1,2,3].map(i => (
+                      <div key={i} style={{ display:'flex', flexDirection:'column', alignItems:'center', gap:4 }}>
+                        <div style={{ width:28, height:28, borderRadius:'50%', border:`2px solid ${i<=wizardStep?CYAN:BORDER}`, background: i<wizardStep?CYAN:i===wizardStep?`${CYAN}22`:'transparent', display:'flex', alignItems:'center', justifyContent:'center', fontSize:11, color:i<=wizardStep?i<wizardStep?BG:CYAN:'#334455', fontWeight:700, transition:'all 0.3s' }}>
+                          {i < wizardStep ? '✓' : i+1}
+                        </div>
+                        <span style={{ fontSize:7, color:i===wizardStep?CYAN:'#334455', letterSpacing:1 }}>{['WELCOME','APIS','CONTAINER','SCAN'][i]}</span>
+                      </div>
+                    ))}
+                  </div>
+                  <div style={{ height:2, background:BORDER, borderRadius:1, overflow:'hidden' }}>
+                    <div style={{ height:'100%', width:`${pct}%`, background:CYAN, transition:'width 0.4s', boxShadow:`0 0 8px ${CYAN}` }} />
+                  </div>
+                </div>
+
+                {/* Card */}
+                <div style={{ background:BG3, border:`1px solid ${CYAN}33`, borderRadius:12, padding:32, width:420, textAlign:'center' }}>
+                  <div style={{ fontSize:40, marginBottom:16 }}>{step.icon}</div>
+                  <div style={{ fontSize:14, color:CYAN, fontWeight:700, letterSpacing:1, marginBottom:12 }}>{step.title}</div>
+                  <div style={{ fontSize:11, color:'#778899', lineHeight:1.8, marginBottom:16, whiteSpace:'pre-line' }}>{step.desc}</div>
+
+                  {step.hint && (
+                    <div style={{ background:`${GREEN}11`, border:`1px solid ${GREEN}33`, borderRadius:6, padding:'8px 12px', marginBottom:16, fontSize:10, color:GREEN }}>{step.hint}</div>
+                  )}
+
+                  <button
+                    onClick={step.action.fn}
+                    disabled={step.action.disabled}
+                    style={{ padding:'10px 28px', background:step.action.disabled?'#040810':`linear-gradient(135deg,#003318,#005528)`, border:`2px solid ${step.action.disabled?BORDER:GREEN}`, color:step.action.disabled?'#334455':GREEN, borderRadius:8, cursor:step.action.disabled?'default':'pointer', fontSize:12, fontFamily:'monospace', fontWeight:700, letterSpacing:1, transition:'all 0.2s', width:'100%' }}
+                  >{step.action.label}</button>
+
+                  {wizardStep > 0 && (
+                    <button onClick={() => saveWizard(4)} style={{ marginTop:12, background:'transparent', border:'none', color:'#1a2840', cursor:'pointer', fontSize:9, fontFamily:'monospace' }}>
+                      skip wizard — I know what I'm doing
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* ── LEFT PANEL TOGGLE TAB ── */}
           <button onClick={() => setLeftOpen(o => !o)} title={leftOpen ? 'Hide setup panel' : 'Show setup / status panel'} style={{
