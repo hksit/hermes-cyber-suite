@@ -480,16 +480,36 @@ export default function SandboxManager({ onClose }) {
           {!wizardDone && (() => {
             // ── 10 installer steps — endpoints match sandbox/setup-api.js ──
             const INSTALL_STEPS = [
-              { id:'code',      icon:'📥', label:'Pull latest code',           desc:'Syncing with GitHub repository',         endpoint:'/pull-code',       tip:'Check internet connection. Run: cd ~/hermes-cyber-suite && git pull' },
-              { id:'packages',  icon:'📦', label:'System packages (Node.js)',  desc:'Install Node.js 20 · npm · curl',        endpoint:'/install-node',    tip:'Run: curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash - && sudo apt install -y nodejs' },
-              { id:'docker',    icon:'🐳', label:'Docker engine',              desc:'Install & start Docker daemon',           endpoint:'/install-docker',  tip:'Run: sudo apt install -y docker.io && sudo systemctl start docker' },
-              { id:'image',     icon:'🏗️', label:'Build sandbox image',        desc:'Alpine Linux + nmap + nikto + tools',     endpoint:'/build-sandbox',   tip:'Run: cd ~/hermes-cyber-suite/sandbox && sudo docker build -t hermes-sandbox:latest .' },
-              { id:'build',     icon:'⚛️', label:'Enable auto-start on boot',  desc:'Systemd services auto-start on reboot',  endpoint:'/install-service', tip:'Run: sudo systemctl daemon-reload && sudo systemctl enable hermes-sandbox hermes-check hermes-setup' },
-              { id:'perms',     icon:'🔐', label:'Start all APIs',             desc:'Sandbox API · Check API · Setup API',    endpoint:'/start-apis',      tip:'Run: sudo systemctl restart hermes-sandbox hermes-check hermes-setup' },
-              { id:'cleanup',   icon:'🧹', label:'Launch sandbox container',   desc:'Isolated scan environment ready',         endpoint:'/start-container', tip:'Run: sudo docker run -d --name hermes-sandbox-run --network host hermes-sandbox:latest' },
-              { id:'systemd',   icon:'⚙️', label:'Verify sandbox API',         desc:'Check API responds on port 7788',        endpoint:'/start-apis',      tip:'Run: curl http://localhost:7788/health' },
-              { id:'apis',      icon:'🌐', label:'Verify check API',           desc:'Check API responds on port 7789',        endpoint:'/start-apis',      tip:'Run: curl http://localhost:7789/health' },
-              { id:'container', icon:'🛡️', label:'System ready',               desc:'All services confirmed running',         endpoint:'/start-container', tip:'Run: sudo docker ps | grep hermes' },
+              { id:'code',      icon:'📥', label:'Pull latest code',           desc:'Download latest updates from GitHub',
+                endpoint:'/pull-code',       cmd:'cd ~/hermes-cyber-suite && git pull',
+                tip:'Check internet connection. Run: cd ~/hermes-cyber-suite && git pull' },
+              { id:'packages',  icon:'📦', label:'Install Node.js & npm',      desc:'Required to run all Hermes APIs',
+                endpoint:'/install-node',    cmd:'curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash - && sudo apt install -y nodejs',
+                tip:'Run: curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash - && sudo apt install -y nodejs' },
+              { id:'docker',    icon:'🐳', label:'Install Docker engine',      desc:'Container engine for the isolated sandbox',
+                endpoint:'/install-docker',  cmd:'sudo apt install -y docker.io && sudo systemctl start docker',
+                tip:'Run: sudo apt install -y docker.io && sudo systemctl start docker' },
+              { id:'image',     icon:'🏗️', label:'Build sandbox image',        desc:'Alpine Linux + nmap + nikto + tools',
+                endpoint:'/build-sandbox',   cmd:'cd ~/hermes-cyber-suite/sandbox && sudo docker build -t hermes-sandbox:latest .',
+                tip:'Run: cd ~/hermes-cyber-suite/sandbox && sudo docker build -t hermes-sandbox:latest .' },
+              { id:'build',     icon:'⚛️', label:'Enable auto-start on boot',  desc:'Services restart automatically after reboot',
+                endpoint:'/install-service', cmd:'sudo systemctl daemon-reload && sudo systemctl enable hermes-sandbox hermes-check hermes-setup',
+                tip:'Run: sudo systemctl daemon-reload && sudo systemctl enable hermes-sandbox hermes-check hermes-setup' },
+              { id:'perms',     icon:'🔐', label:'Start all APIs',             desc:'Sandbox API · Check API · Setup API',
+                endpoint:'/start-apis',      cmd:'sudo systemctl restart hermes-sandbox hermes-check hermes-setup',
+                tip:'Run: sudo systemctl restart hermes-sandbox hermes-check hermes-setup' },
+              { id:'cleanup',   icon:'🧹', label:'Launch sandbox container',   desc:'Start isolated Docker scan environment',
+                endpoint:'/start-container', cmd:'sudo docker run -d --name hermes-sandbox-run --network host hermes-sandbox:latest',
+                tip:'Run: sudo docker run -d --name hermes-sandbox-run --network host hermes-sandbox:latest' },
+              { id:'systemd',   icon:'⚙️', label:'Verify sandbox API',         desc:'Confirm API responds on port 7788',
+                endpoint:'/start-apis',      cmd:'curl http://localhost:7788/health',
+                tip:'Run: curl http://localhost:7788/health' },
+              { id:'apis',      icon:'🌐', label:'Verify check API',           desc:'Confirm API responds on port 7789',
+                endpoint:'/start-apis',      cmd:'curl http://localhost:7789/health',
+                tip:'Run: curl http://localhost:7789/health' },
+              { id:'container', icon:'🛡️', label:'System ready — verify all',  desc:'Confirm Docker container is running',
+                endpoint:'/start-container', cmd:'sudo docker ps | grep hermes',
+                tip:'Run: sudo docker ps | grep hermes' },
             ];
 
             // derive completed steps from diag state
@@ -665,13 +685,31 @@ export default function SandboxManager({ onClose }) {
                               {(st==='idle' || !st) && !isActive && <span style={{color:isNext?GREEN:'#3a4a5a',fontSize:11,fontWeight:700}}>{i+1}</span>}
                             </div>
 
-                            {/* Label & desc */}
+                            {/* Label & desc & command */}
                             <div style={{ flex:1, minWidth:0 }}>
                               <div style={{ fontSize:11, fontFamily:'monospace', fontWeight: isNext||isActive||st!=='idle' ? 700 : 500,
                                 color: st==='done'?GREEN:st==='error'?RED:isActive?CYAN:isNext?'#ccffcc':'#445566' }}>
                                 {s.icon} {s.label}
                               </div>
                               <div style={{ fontSize:9, color: isActive?`${CYAN}88`:isNext?'#447744':'#2a3a4a', marginTop:2 }}>{s.desc}</div>
+                              {/* Always-visible terminal command */}
+                              {s.cmd && st !== 'done' && (
+                                <div style={{
+                                  marginTop:5,
+                                  padding:'4px 8px',
+                                  background:'#040810',
+                                  border:`1px solid ${isNext?GREEN+'44':isActive?CYAN+'33':'#1a2840'}`,
+                                  borderRadius:4,
+                                  fontFamily:'monospace',
+                                  fontSize:8,
+                                  color: isNext?'#88ffaa':isActive?CYAN:'#2a4a3a',
+                                  whiteSpace:'nowrap',
+                                  overflow:'hidden',
+                                  textOverflow:'ellipsis',
+                                }}>
+                                  $ {s.cmd}
+                                </div>
+                              )}
                             </div>
 
                             {/* Action buttons */}
