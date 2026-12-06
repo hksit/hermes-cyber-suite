@@ -107,7 +107,7 @@ export default function SandboxManager({ onClose }) {
 
   useEffect(() => {
     runDiag();
-    const iv = setInterval(runDiag, 10000);
+    const iv = setInterval(runDiag, 5000);
     return () => clearInterval(iv);
   }, [runDiag]);
 
@@ -160,6 +160,10 @@ export default function SandboxManager({ onClose }) {
         });
       }
       await runDiag();
+      // If this was a container start, wait 3s and check again — Docker needs a moment
+      if (endpoint === '/start-container') {
+        setTimeout(() => runDiag(), 3000);
+      }
     } catch (e) {
       addSetup('', 'info');
       addSetup(`❌ Error: ${e.message}`, 'err');
