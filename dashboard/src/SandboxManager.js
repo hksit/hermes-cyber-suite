@@ -77,16 +77,33 @@ export default function SandboxManager({ onClose }) {
   const [stepLogs, setStepLogs] = useState({}); // stepId -> [{text,type}]
   const [activeStep, setActiveStep] = useState(null);
   const saveStepState = (id, state) => setStepStates(prev => {
-    const next = {...prev, [id]: state};
+    const next = {...prev, [id]: typeof state === 'function' ? state(prev[id]) : state};
     try { localStorage.setItem('hermes_step_states', JSON.stringify(next)); } catch {}
     return next;
   });
+
+  // ── System scan state ─────────────────────────────────────────────────
+  const [sysScan, setSysScan] = useState(null);   // null = not run yet
+  const [scanDone, setScanDone] = useState(false);
 
   const setupRef = useRef(null);
   const scanRef  = useRef(null);
 
   useEffect(() => { if (setupRef.current) setupRef.current.scrollTop = setupRef.current.scrollHeight; }, [setupLines]);
   useEffect(() => { if (scanRef.current)  scanRef.current.scrollTop  = scanRef.current.scrollHeight;  }, [scanLines]);
+
+  // Auto-run system scan when wizard is open and not yet scanned
+  useEffect(() => {
+    if (scanDone) return;
+    const run = async () => {
+      try {
+        const r = await fetch(`${SETUP_API}/system-scan`, { signal: AbortSignal.timeout(8000) });
+        if (r.ok) { setSysScan(await r.json()); }
+      } catch (_) {}
+      setScanDone(true);
+    };
+    run();
+  }, [scanDone]);
 
   // Inject CSS animations once
   useEffect(() => {
@@ -482,43 +499,67 @@ export default function SandboxManager({ onClose }) {
             const INSTALL_STEPS = [
               { id:'code',      icon:'📥', label:'Pull latest code',           desc:'Download latest updates from GitHub',
                 endpoint:'/pull-code',       cmd:'cd ~/hermes-cyber-suite && git pull',
-                tip:'Check internet connection. Run: cd ~/hermes-cyber-suite && git pull' },
+                tip:'Check internet connection. Run: cd ~/hermes-cyber-suite && git pull',
+                check: s => s && s.repoExists },
               { id:'packages',  icon:'📦', label:'Install Node.js & npm',      desc:'Required to run all Hermes APIs',
-                endpoint:'/install-node',    cmd:'curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash - && sudo apt install -y nodejs',
-                tip:'Run: curl -fsSL https://deb.nodesource.com/setup_20.x | sudo bash - && sudo apt install -y nodejs' },
+                endpoint:'/install-node',    cmd:'sudo apt install -y nodejs npm',
+                tip:'Run: sudo apt install -y nodejs npm',
+                check: s => s && s.nodeOk && s.npmOk },
               { id:'docker',    icon:'🐳', label:'Install Docker engine',      desc:'Container engine for the isolated sandbox',
                 endpoint:'/install-docker',  cmd:'sudo apt install -y docker.io && sudo systemctl start docker',
-                tip:'Run: sudo apt install -y docker.io && sudo systemctl start docker' },
+                tip:'Run: sudo apt install -y docker.io && sudo systemctl start docker',
+                check: s => s && s.dockerInstalled && s.dockerRunning },
               { id:'image',     icon:'🏗️', label:'Build sandbox image',        desc:'Alpine Linux + nmap + nikto + tools',
                 endpoint:'/build-sandbox',   cmd:'cd ~/hermes-cyber-suite/sandbox && sudo docker build -t hermes-sandbox:latest .',
-                tip:'Run: cd ~/hermes-cyber-suite/sandbox && sudo docker build -t hermes-sandbox:latest .' },
+                tip:'Run: cd ~/hermes-cyber-suite/sandbox && sudo docker build -t hermes-sandbox:latest .',
+                check: s => s && s.sandboxImage },
               { id:'build',     icon:'⚛️', label:'Enable auto-start on boot',  desc:'Services restart automatically after reboot',
                 endpoint:'/install-service', cmd:'sudo systemctl daemon-reload && sudo systemctl enable hermes-sandbox hermes-check hermes-setup',
-                tip:'Run: sudo systemctl daemon-reload && sudo systemctl enable hermes-sandbox hermes-check hermes-setup' },
+                tip:'Run: sudo systemctl daemon-reload && sudo systemctl enable hermes-sandbox hermes-check hermes-setup',
+                check: s => s && s.servicesSandbox && s.servicesCheck },
               { id:'perms',     icon:'🔐', label:'Start all APIs',             desc:'Sandbox API · Check API · Setup API',
                 endpoint:'/start-apis',      cmd:'sudo systemctl restart hermes-sandbox hermes-check hermes-setup',
-                tip:'Run: sudo systemctl restart hermes-sandbox hermes-check hermes-setup' },
+                tip:'Run: sudo systemctl restart hermes-sandbox hermes-check hermes-setup',
+                check: s => s && s.servicesSandbox && s.servicesCheck && s.servicesSetup },
               { id:'cleanup',   icon:'🧹', label:'Launch sandbox container',   desc:'Start isolated Docker scan environment',
                 endpoint:'/start-container', cmd:'sudo docker run -d --name hermes-sandbox-run --network host hermes-sandbox:latest',
-                tip:'Run: sudo docker run -d --name hermes-sandbox-run --network host hermes-sandbox:latest' },
+                tip:'Run: sudo docker run -d --name hermes-sandbox-run --network host hermes-sandbox:latest',
+                check: s => s && s.sandboxRunning },
               { id:'systemd',   icon:'⚙️', label:'Verify sandbox API',         desc:'Confirm API responds on port 7788',
                 endpoint:'/start-apis',      cmd:'curl http://localhost:7788/health',
-                tip:'Run: curl http://localhost:7788/health' },
+                tip:'Run: curl http://localhost:7788/health',
+                check: s => s && s.servicesSandbox },
               { id:'apis',      icon:'🌐', label:'Verify check API',           desc:'Confirm API responds on port 7789',
                 endpoint:'/start-apis',      cmd:'curl http://localhost:7789/health',
-                tip:'Run: curl http://localhost:7789/health' },
+                tip:'Run: curl http://localhost:7789/health',
+                check: s => s && s.servicesCheck },
               { id:'container', icon:'🛡️', label:'System ready — verify all',  desc:'Confirm Docker container is running',
                 endpoint:'/start-container', cmd:'sudo docker ps | grep hermes',
-                tip:'Run: sudo docker ps | grep hermes' },
+                tip:'Run: sudo docker ps | grep hermes',
+                check: s => s && s.sandboxRunning },
             ];
 
-            // derive completed steps from diag state
-            const completedIds = new Set();
-            if (diag.sandbox || diag.checkApi || diag.setupApi) {
-              ['code','packages','docker','image','build','perms','cleanup','systemd'].forEach(id => completedIds.add(id));
+            // Auto-mark steps done based on system scan results
+            // Only apply scan results to steps still in 'idle' state
+            if (sysScan && scanDone) {
+              INSTALL_STEPS.forEach(s => {
+                if ((stepStates[s.id] || 'idle') === 'idle' && s.check && s.check(sysScan)) {
+                  // Mark as done silently — system already has this
+                  setStepStates(prev => {
+                    if ((prev[s.id] || 'idle') === 'idle') {
+                      const next = { ...prev, [s.id]: 'done' };
+                      try { localStorage.setItem('hermes_step_states', JSON.stringify(next)); } catch {}
+                      return next;
+                    }
+                    return prev;
+                  });
+                  setStepLogs(prev => ({
+                    ...prev,
+                    [s.id]: [{ text: '✅ Already installed — detected on your system', level: 'ok' }]
+                  }));
+                }
+              });
             }
-            if (diag.sandbox && diag.checkApi && diag.setupApi) completedIds.add('apis');
-            if (diag.sandboxRunning) completedIds.add('container');
 
             // ── helper: run one step via setup-api SSE ───────────────────
             // setup-api sends JSON: { type: 'line'|'success'|'error', text, level }
@@ -618,6 +659,32 @@ export default function SandboxManager({ onClose }) {
                         ? 'All 10 steps complete — ready to scan'
                         : 'Click ▶ RUN on each step in order — read the error and use 🔧 FIX if something fails'}
                     </div>
+                    {/* System scan results panel */}
+                    {!scanDone && (
+                      <div style={{ margin:'8px auto 12px', maxWidth:500, padding:'8px 14px', background:'#050810', border:`1px solid ${CYAN}33`, borderRadius:6, fontFamily:'monospace', fontSize:8, color:`${CYAN}88` }}>
+                        🔍 Scanning your system…
+                      </div>
+                    )}
+                    {scanDone && sysScan && (
+                      <div style={{ margin:'8px auto 12px', maxWidth:500, padding:'10px 14px', background:'#050810', border:`1px solid #1a2840`, borderRadius:6, fontFamily:'monospace', fontSize:8 }}>
+                        <div style={{ color:'#445566', letterSpacing:1, marginBottom:6, fontSize:7 }}>🔍 SYSTEM DETECTED</div>
+                        <div style={{ display:'flex', flexWrap:'wrap', gap:'6px 16px' }}>
+                          <span style={{ color: sysScan.isKali ? GREEN : ORANGE }}>{sysScan.isKali ? '✅' : '⚠'} {sysScan.os || 'Unknown OS'}</span>
+                          <span style={{ color: sysScan.nodeOk ? GREEN : RED }}>{sysScan.nodeOk ? '✅' : '❌'} Node.js {sysScan.node || 'not found'}</span>
+                          <span style={{ color: sysScan.dockerInstalled ? GREEN : RED }}>{sysScan.dockerInstalled ? '✅' : '❌'} Docker {sysScan.dockerInstalled ? (sysScan.dockerRunning ? '(running)' : '(stopped)') : 'not found'}</span>
+                          <span style={{ color: sysScan.gitOk ? GREEN : RED }}>{sysScan.gitOk ? '✅' : '❌'} Git {sysScan.git || 'not found'}</span>
+                          <span style={{ color: sysScan.sandboxImage ? GREEN : '#445566' }}>{sysScan.sandboxImage ? '✅' : '○'} Sandbox image</span>
+                          <span style={{ color: sysScan.sandboxRunning ? GREEN : '#445566' }}>{sysScan.sandboxRunning ? '✅' : '○'} Container</span>
+                          {sysScan.diskFreeGB > 0 && <span style={{ color: sysScan.diskFreeGB > 5 ? '#445566' : ORANGE }}>💾 {sysScan.diskFreeGB}GB free</span>}
+                        </div>
+                      </div>
+                    )}
+                    {scanDone && !sysScan && (
+                      <div style={{ margin:'8px auto 12px', maxWidth:500, padding:'6px 14px', background:'#050810', border:`1px solid ${RED}33`, borderRadius:6, fontFamily:'monospace', fontSize:8, color:`${RED}88` }}>
+                        ⚠ Could not reach setup API for system scan — make sure setup-api is running
+                      </div>
+                    )}
+
                     {/* Reset button — bold red so students can always find it */}
                     <button onClick={resetWizard} style={{
                       background:'linear-gradient(135deg,#2a0008,#440010)',

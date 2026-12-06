@@ -483,6 +483,95 @@ async function startSandboxContainer(res) {
   return fail(res, '❌ Container started but is not running — check: docker logs hermes-sandbox-run');
 }
 
+// ── SYSTEM SCAN — detect what's installed ────────────────────────────
+async function systemScan(res) {
+  res.writeHead(200, {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Origin': '*',
+    'Cache-Control': 'no-cache',
+  });
+
+  const result = {};
+
+  // OS / Kali version
+  try {
+    const pretty = execSync('cat /etc/os-release 2>/dev/null', { encoding: 'utf8' });
+    const name = (pretty.match(/PRETTY_NAME="(.+)"/) || [])[1] || 'Unknown Linux';
+    result.os = name;
+    result.isKali = pretty.toLowerCase().includes('kali');
+  } catch (_) { result.os = 'Unknown'; result.isKali = false; }
+
+  // Node.js
+  try {
+    const v = execSync('node --version 2>/dev/null', { encoding: 'utf8' }).trim();
+    result.node = v;
+    result.nodeOk = parseInt(v.replace('v','').split('.')[0]) >= 16;
+  } catch (_) { result.node = null; result.nodeOk = false; }
+
+  // npm
+  try {
+    result.npm = execSync('npm --version 2>/dev/null', { encoding: 'utf8' }).trim();
+    result.npmOk = true;
+  } catch (_) { result.npm = null; result.npmOk = false; }
+
+  // Git
+  try {
+    result.git = execSync('git --version 2>/dev/null', { encoding: 'utf8' }).trim().replace('git version ','');
+    result.gitOk = true;
+  } catch (_) { result.git = null; result.gitOk = false; }
+
+  // Docker
+  try {
+    execSync('docker --version 2>/dev/null', { encoding: 'utf8' });
+    result.dockerInstalled = true;
+    try {
+      execSync('docker ps 2>/dev/null', { encoding: 'utf8' });
+      result.dockerRunning = true;
+    } catch (_) { result.dockerRunning = false; }
+  } catch (_) { result.dockerInstalled = false; result.dockerRunning = false; }
+
+  // Docker sandbox image
+  try {
+    const images = execSync('docker images --format "{{.Repository}}:{{.Tag}}" 2>/dev/null', { encoding: 'utf8' });
+    result.sandboxImage = images.includes('hermes-sandbox');
+  } catch (_) { result.sandboxImage = false; }
+
+  // Docker sandbox container running
+  try {
+    const containers = execSync('docker ps --format "{{.Names}}" 2>/dev/null', { encoding: 'utf8' });
+    result.sandboxRunning = containers.includes('hermes-sandbox');
+  } catch (_) { result.sandboxRunning = false; }
+
+  // Systemd services
+  const checkService = (name) => {
+    try {
+      const out = execSync(`systemctl is-active ${name} 2>/dev/null`, { encoding: 'utf8' }).trim();
+      return out === 'active';
+    } catch (_) { return false; }
+  };
+  result.servicesSandbox = checkService('hermes-sandbox');
+  result.servicesCheck   = checkService('hermes-check');
+  result.servicesSetup   = checkService('hermes-setup');
+
+  // Repo
+  result.repoExists = fs.existsSync(path.join(ROOT, '.git'));
+  result.repoPath   = ROOT;
+
+  // Disk space (GB free)
+  try {
+    const df = execSync("df -BG / | tail -1 | awk '{print $4}'", { encoding: 'utf8' }).trim().replace('G','');
+    result.diskFreeGB = parseInt(df) || 0;
+  } catch (_) { result.diskFreeGB = 0; }
+
+  // RAM (GB total)
+  try {
+    const mem = execSync("free -g | grep Mem | awk '{print $2}'", { encoding: 'utf8' }).trim();
+    result.ramGB = parseInt(mem) || 0;
+  } catch (_) { result.ramGB = 0; }
+
+  res.end(JSON.stringify(result));
+}
+
 // ── Router ────────────────────────────────────────────────────────────
 const server = http.createServer((req, res) => {
   if (req.method === 'OPTIONS') {
@@ -501,6 +590,10 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' });
     res.end(JSON.stringify({ ok: true, pid: process.pid }));
     return;
+  }
+
+  if ((req.method === 'GET' || req.method === 'POST') && url === '/system-scan') {
+    return systemScan(res);
   }
 
   if (req.method === 'POST') {
